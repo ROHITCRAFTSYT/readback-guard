@@ -1,0 +1,49 @@
+{"decision": "exclude", "id": "radar-2176a0af35-real", "note": "readback clip cut off mid-value (three one...)"}
+{"decision": "exclude", "id": "radar-3f933c3db0-real", "note": "instruction and readback likely from different aircraft"}
+{"decision": "exclude", "id": "radar-4747d0526b-real", "note": "readback cut off (left one one...)"}
+{"decision": "quirk", "id": "radar-4b24443dd0-real", "note": "correct FL320 readback; 350 is the pilot's remark about the final level"}
+{"decision": "exclude", "id": "radar-5077cbe021-real", "note": "pilot query, not a readback"}
+{"decision": "exclude", "id": "radar-690287c260-real", "note": "pilot self-corrects mid-readback"}
+{"decision": "exclude", "id": "radar-7d5b4f197b-real", "note": "readback likely cut off (one zero...)"}
+{"action": "Negative, QNH 1023.", "decision": "genuine", "errors": [{"expected": "1023", "heard": "1021", "kind": "qnh"}], "id": "radar-91f9121590-real", "note": "QNH 1023 read back as 1021"}
+{"action": "Negative, heading 190.", "decision": "genuine", "errors": [{"expected": "190", "heard": "180", "kind": "heading"}], "id": "radar-9204017354-real", "note": "heading 190 read back as 180"}
+{"decision": "exclude", "id": "radar-936b2fa0a2-real", "note": "readback clip cut off mid-value"}
+{"decision": "exclude", "id": "radar-95672a6065-real", "note": "QNH cut off (one zero one ni...)"}
+{"action": "Negative, direct papa romeo nine one three.", "decision": "genuine", "errors": [{"expected": "913", "heard": "923", "kind": "direct_to"}], "id": "radar-9d9518d75a-real", "note": "waypoint ...913 read back as ...923"}
+{"decision": "exclude", "id": "radar-b48a59b53f-real", "note": "readback likely cut off (one zero...)"}
+{"decision": "exclude", "id": "radar-b7590a3d96-real", "note": "pilot reads back a level for a frequency change; pairing unclear"}
+{"decision": "quirk", "id": "radar-ba2a98ecb5-real", "note": "correct readback; rules took the passing level 320 for the cleared level"}
+{"decision": "exclude", "id": "radar-c39c92c0b5-real", "note": "readback clip cut off mid-value"}
+{"decision": "exclude", "id": "radar-eee3b31de4-real", "note": "readback clip cut off mid-value"}
+{"decision": "quirk", "id": "radar-f14ce84193-real", "note": "correct; 350 is the level the aircraft is leaving"}
+{"decision": "exclude", "id": "radar-f2a056e4f7-real", "note": "readback clip cut off mid-value"}
+{"action": "Negative, flight level 320.", "decision": "genuine", "errors": [{"expected": "320", "heard": "370", "kind": "flight_level"}], "id": "radar-f74c409557-real", "note": "descend FL320 read back as 370"}
+{"decision": "quirk", "id": "radar-f98da100be-real", "note": "correct readback; callsign digits run on after the level"}
+{"action": "Negative, flight level 350.", "decision": "genuine", "errors": [{"expected": "350", "heard": "340", "kind": "flight_level"}], "id": "radar-fb95c6e84a-real", "note": "climb FL350 read back as 340"}
+{"decision": "quirk", "id": "tower-03d8f7bf75-real", "note": "correct; 83 is the callsign csa eight three sierra"}
+{"action": "Negative, holding point runway 13.", "decision": "genuine", "errors": [{"expected": "13", "heard": "31", "kind": "hold_short"}], "id": "tower-0c32a50871-real", "note": "holding point runway 13 read back as 31"}
+{"action": "Negative, speed 160 knots or greater.", "decision": "genuine", "errors": [{"expected": "160", "heard": "170", "kind": "speed"}], "id": "tower-12d3e87e6f-real", "note": "speed 160 or greater read back as 170"}
+{"decision": "exclude", "id": "tower-1a8417ef48-real", "note": "instruction cut off before the runway"}
+{"decision": "exclude", "id": "tower-23e0c2b483-real", "note": "unclear what two zero nine refers to"}
+{"decision": "quirk", "id": "tower-25e155e2e6-real", "note": "correct; 30 is the callsign speed bird three zero"}
+{"decision": "exclude", "id": "tower-6c462c7382-real", "note": "controller stumbles (runway two one three); intended value unclear"}
+{"decision": "quirk", "id": "tower-6fce85d471-real", "note": "correct runway 13; 06 is the end of the callsign"}
+{"decision": "exclude", "id": "tower-704a0f21b3-real", "note": "readback cut off"}
+{"decision": "quirk", "id": "tower-7493d353a8-real", "note": "correct hold-short 31; runway 22 belongs to an earlier part of the clearance"}
+{"decision": "exclude", "id": "tower-7f5e618644-real", "note": "controller stumbles (runway three one three); intended value unclear"}
+{"action": "Negative, runway 13.", "decision": "genuine", "errors": [{"expected": "13", "heard": "31", "kind": "cleared_to_land"}], "id": "tower-849a5116a1-real", "note": "landing runway 13 read back as 31 (transposition)"}
+{"action": "Negative, squawk 1404.", "decision": "genuine", "errors": [{"expected": "1404", "heard": "1402", "kind": "squawk"}], "id": "tower-88f02d3268-real", "note": "pilot read back squawk 1402 for 1404"}
+{"decision": "exclude", "id": "tower-955a164988-real", "note": "garbled readback mixing taxi and line-up"}
+{"decision": "exclude", "id": "tower-b86de4315b-real", "note": "instruction cut off (reduce one six zero knots to...)"}
+{"action": "Negative, runway 31.", "decision": "genuine", "errors": [{"expected": "31", "heard": "21", "kind": "cleared_to_land"}], "id": "tower-c0a3e2bad6-real", "note": "landing runway 31 read back as 21"}
+{"action": "Negative, runway 31.", "decision": "genuine", "errors": [{"expected": "31", "heard": "13", "kind": "cleared_to_land"}], "id": "tower-d1474a0f2f-real", "note": "landing runway 31 read back as 13 (transposition)"}
+{"decision": "exclude", "id": "tower-d28ff0eb44-real", "note": "pilot self-corrects (one two... one three)"}
+{"decision": "exclude", "id": "tower-dfe8e9b35c-real", "note": "instruction callsign cut off; can't tell which aircraft"}
+{"action": "Negative, speed 170 knots or less.", "decision": "genuine", "errors": [{"expected": "170", "heard": "140", "kind": "speed"}], "id": "train-1e13465e24-real", "note": "speed 170 or less read back as 140"}
+{"action": "Negative, 134.475.", "decision": "genuine", "errors": [{"expected": "134.475", "heard": "124.475", "kind": "frequency"}], "id": "train-353340ed67-real", "note": "frequency digit wrong"}
+{"action": "Negative, flight level 90.", "decision": "genuine", "errors": [{"expected": "90", "heard": "80", "kind": "flight_level"}], "id": "train-4899f59cd8-real", "note": "FL90 read back as FL80"}
+{"action": "Negative, QNH 1021.", "decision": "genuine", "errors": [{"expected": "1021", "heard": "1221", "kind": "qnh"}], "id": "train-6d5dea25b1-real", "note": "QNH 1021 read back as 1221"}
+{"action": "Negative, 125.965.", "decision": "genuine", "errors": [{"expected": "125.965", "heard": "125.925", "kind": "frequency"}], "id": "train-bb83a4a388-real", "note": "frequency digit wrong"}
+{"action": "Negative, flight level 140.", "decision": "genuine", "errors": [{"expected": "140", "heard": "120", "kind": "flight_level"}], "id": "train-bd9d178ea8-real", "note": "FL140 read back as FL120"}
+{"action": "Negative, flight level 250.", "decision": "genuine", "errors": [{"expected": "250", "heard": "280", "kind": "flight_level"}], "id": "train-cfbf141dd2-real", "note": "FL250 read back as FL280"}
+{"action": "Negative, runway 13.", "decision": "genuine", "errors": [{"expected": "13", "heard": "24", "kind": "cleared_for_takeoff"}], "id": "train-f025f12d04-real", "note": "take-off runway 13 read back as 24"}

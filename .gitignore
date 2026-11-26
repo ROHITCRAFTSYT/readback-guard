@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.claude/
+
+# Corpora are downloaded by `guard-build --fetch` and never committed.
+data/raw/
+# Hand-labelled ATCO2 blind labels: ATCO2's terms forbid sharing derived data.
+# The committed manifest holds their hash instead.
+data/blind/
+# Model responses (cache) and per-example predictions
+results/cache/
+results/predictions/

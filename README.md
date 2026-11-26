@@ -1,0 +1,128 @@
+# Readback-Guard
+
+A small open model that checks a pilot's readback against the controller's instruction and
+flags any safety-critical mismatch: wrong flight level, heading, runway, squawk, frequency,
+QNH, speed or callsign. It's built for the Adaption **Adaptive Intelligence Challenge**
+(Nov–Dec 2026).
+
+This repository holds the **frozen benchmark**, the **training seed data** for Adaption's
+Adaptive Data and AutoScientist, the **scorer**, and the **baselines**. The model itself is
+trained on Adaption and released on Hugging Face and Kaggle (links will be added here).
+
+## The task
+
+Input: one controller transmission and the pilot's readback, as text that may contain
+transcription-style variation. Output: strict JSON.
+
+```json
+{"verdict": "mismatch",
+ "errors": [{"kind": "runway", "expected": "31", "heard": "13"}],
+ "action": "Negative, runway 31."}
+```
+
+`verdict` is `match`, `mismatch`, or `unclear` (a value can't be checked; the scorer counts it
+as flagged, the way a controller would say "say again"). The prompt is in
+[`schema.py`](src/readback_guard/schema.py).
+
+## Benchmark (frozen 2026-11-26, generator v3)
+
+All examples are **real controller/pilot exchanges** from UWB-ATCC, Czech radar and tower
+radio transcribed by humans. Readback errors are planted, so every label is exact:
+
+| Error type | What changes in the readback | Why it matters |
+|---|---|---|
+| `value` | one digit of a value next to its keyword ("runway three **five**") | the common slip |
+| `unanchored` | one digit of an echoed value with **no keyword** ("cleared takeoff **five** one", "descending two **zero** five"); the element is read from the controller's wording | pilots shorten readbacks like this all the time; keyword grammars can't see it |
+| `transposition` | two adjacent digits swapped (31 → 13) | the classic real readback error |
+| `callsign` | one character of the pilot's callsign | wrong aircraft takes the clearance |
+
+| Set | Examples | Mismatch | Sessions | Traffic |
+|---|---|---|---|---|
+| `tower` | 762 | 337 | 355 | the published UWB-ATCC test split (all tower) |
+| `radar` | 675 | 287 | 246 | 20% of train sessions held out by hash (approach / area control) |
+| `tower-noisy`, `radar-noisy` | same | same | same | the same examples with transcription-style variation |
+| `genuine` | 19 | 19 | 19 | **real** readback errors in the corpus, found by hand review |
+
+- **No leakage.** Splits are by recording session. The published UWB test split shares session
+  `TWR-34720N` with train, so it's dropped (moonshine-ai's session-disjoint list).
+  `tests/test_bench.py` checks that no benchmark session or text appears in the training seed.
+- **Same rendering for both classes.** Every transcript goes through the same
+  canonical → spoken normalisation, so the text format never reveals which readbacks were
+  edited.
+- **Corpus readbacks aren't assumed correct.** An untouched pair becomes `match` only if
+  two independent checks find nothing: the rules engine, and a near-miss check (a readback
+  number one digit or one swap away from an instruction number, e.g. "three seven zero" for
+  FL320). The 41 flagged pairs in the test splits were reviewed by hand; decisions are in
+  [`data/review/decisions.jsonl`](data/review/decisions.jsonl). Genuine error → `genuine`,
+  false alarm → kept as `match`, cut-off clip or stumble → excluded. Readback numbers that
+  are neither echoed nor near misses (callsign digits after an unrecognised airline name,
+  "leaving" levels) stay `match`.
+- **Labels audited.** A script checks every planted label: the expected value is in the
+  instruction, the heard value is in the readback, the heard value is not in the
+  instruction, and no expected value is empty. Station names ("contact bratislava one two
+  five…") and ordinary words that the designator discovery picks up are excluded from
+  callsigns.
+- **Noise preserves labels.** Noisy copies add ICAO pronunciations (niner, tree, fife),
+  numerals ("121.9"), "point" for "decimal", fillers, stutters, dropped pleasantries and verb
+  slips ("the send" for "descend"). A property test checks over 40 seeds that the digits,
+  letters and value keywords never change. Real misrecognitions that change a digit would
+  change the label, so they're not generated.
+- **Frozen.** [`data/bench/manifest.json`](data/bench/manifest.json) records SHA-256 hashes,
+  the generator version, the seed and the pinned Readback commit.
+  `guard-build --check` rebuilds everything from the raw corpus and verifies it byte for byte.
+
+## Results so far
+
+| System | tower | radar | tower-noisy | radar-noisy |
+|---|---|---|---|---|
+| Rules engine (Readback, Oct 2026): recall | 85.8% | 74.9% | 85.8% | 70.7% |
+| Rules engine: false alarms | 0.2% | 0.5% | 0.2% | 0.3% |
+
+On `genuine` the rules engine catches 13 of 19 real errors (68.4%). It catches **none** of
+the 83 `unanchored` errors and loses flight-level recall under noise. That's the headroom a trained model has to win. Full table, including
+F1, localisation and per-set details: [`results/RESULTS.md`](results/RESULTS.md).
+Base-model zero-shot and few-shot baselines come next, through `guard-run --system chat`
+against the same base model the Adaption run uses.
+
+## Reproduce
+
+```bash
+uv sync
+uv run guard-build --fetch --check   # download UWB-ATCC (~710 MB), rebuild, verify hashes
+uv run guard-run --system rules      # score the rules baseline
+# any OpenAI-compatible endpoint, e.g. the base model before fine-tuning:
+GUARD_BASE_URL=... GUARD_API_KEY=... GUARD_MODEL=... uv run guard-run --system chat --shots 4
+uv run pytest -q
+```
+
+## Training seed for Adaption
+
+`data/seed/adaption-seed.jsonl`: 5,198 prompt/completion rows (2,599 examples plus a noisy
+copy of each) from the 928 training sessions only. Pairs either check flags are left out. It's the starting point for Adaptive Data
+(Forge, Blueprint, Expand) and AutoScientist. `data/seed/train.jsonl` holds the same examples
+with labels and metadata.
+
+## Limitations
+
+- `tower` is a single airport's tower (runway 31/13 dominates); `radar` covers flight levels,
+  headings and frequencies. Report them separately.
+- `genuine` is small (19). 13 of its errors were found among pairs the rules engine
+  flagged, which inflates the rules engine's score there. Eight come from training sessions;
+  those pairs themselves are excluded from the seed data.
+- Planted readbacks almost always contain a digit (planting needs an echoed value), so a
+  "no digits means match" shortcut exists. It's small (about 94% of real readbacks contain
+  digits too), but check per-type recall rather than the headline alone.
+- Omitted readback items aren't scored. Pilots legitimately shorten readbacks, and checking
+  omissions needs a phraseology decision first.
+- A blind set from a different corpus (ATCO2, other airports) is planned. Its labels will
+  stay local under ATCO2's terms, with only a hash committed.
+
+## Provenance and licences
+
+- **Data:** UWB-ATCC (University of West Bohemia), CC BY-NC-SA 4.0. Everything under `data/`
+  is derived from it and shared under the **same licence** ([`data/LICENSE.md`](data/LICENSE.md)). Split IDs: moonshine-ai, CC BY-NC-SA 4.0.
+- **Code:** MIT ([`LICENSE`](LICENSE)), written for the Adaptive Intelligence Challenge.
+- **Prior work:** it uses [Readback](https://github.com/ROHITCRAFTSYT/readback) (same author,
+  October 2026), pinned by commit, as tooling (pair mining, value/callsign error planting,
+  normaliser) and as the rule-based baseline. No Readback training data, models or test sets
+  are reused.

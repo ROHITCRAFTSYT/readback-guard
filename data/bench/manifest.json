@@ -1,0 +1,44 @@
+{
+  "generator_version": "3",
+  "readback_rev": "25561eea4f39f7f48fa382f3f467d2e6a8fe84a2",
+  "seed": 7,
+  "heldout_percent": 20,
+  "clips_dropped": 3,
+  "raw_sha256": {
+    "uwb_atcc_splits.csv": "951e8f47b3b264ce993957e763dcb53183c9e4c92b80642499c0f05d4a51897f",
+    "uwb_atcc_test.parquet": "6a637e5b035c4e22bdf880554c900c3a775eac46c10dc9713e827dd6cbf38783",
+    "uwb_atcc_train-00000-of-00002-4a9602acfde9f517.parquet": "0dcb6fbecc22116d74c8e079e367a379225b517874f5de803373389a9b0aa2b3",
+    "uwb_atcc_train-00001-of-00002-91082fb03180a296.parquet": "ca9535c5ccf2d8a318b4835a9dfece6e00026d69b664e5002b16e8e83d0f5829"
+  },
+  "counts": {
+    "train": {
+      "examples": 5198,
+      "flagged_skipped": 77
+    },
+    "radar": {
+      "examples": 675,
+      "mismatch": 287,
+      "flagged_for_review": 22
+    },
+    "tower": {
+      "examples": 762,
+      "mismatch": 337,
+      "flagged_for_review": 19
+    },
+    "genuine": 19,
+    "pending_review": 0
+  },
+  "sha256": {
+    "bench/designators.json": "25eb174c2de6d3b1b814a739adc8f367533bda62145a6087077f4c832111627e",
+    "bench/genuine.jsonl": "8fffe3cc9a8c931b3d71f2e7b544f68935ba37d359aef5e0fea8901899dd7012",
+    "bench/radar-noisy.jsonl": "9cf53ffbb25abd4d3abf9e132bb4e688c7f4846669d2dfe820d4a47682b0c6f9",
+    "bench/radar.jsonl": "60d55270e0c0013c6c51b03c9f375e2b29acb3f4852af0a65d35a6675dacc9a9",
+    "bench/tower-noisy.jsonl": "3b2c7f4f109fe06319348ef7181831d7a23309211612b141cd478e5e8f5b880b",
+    "bench/tower.jsonl": "41bfcb7151cdc06593a68714d905fee7fa22e6143a0fac74d75ff9afa9e8b008"
+  },
+  "seed_sha256": {
+    "seed/adaption-seed.jsonl": "0a33b9c4d3e2c2e4dae0c337c1e6775cc7ec7ea523a2dc58d8491c28d633d527",
+    "seed/train.jsonl": "c6aa011b0ce10246cbbea6a1252b5db9f654ba43a3768c158801c4db2976e7ac"
+  },
+  "frozen_at": "2026-11-26T14:15:24Z"
+}

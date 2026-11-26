@@ -1,0 +1,86 @@
+import json
+import json as json_mod
+
+import httpx
+import pytest
+
+from readback_guard import baselines
+from readback_guard.baselines import ChatSystem, RulesSystem, few_shot, messages
+from readback_guard.build import Example
+from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict
+
+
+def ex(i, verdict="match", readback="line up runway three one csa seven two charlie"):
+    errors = (Mismatch("runway", "31", "13"),) if verdict == "mismatch" else ()
+    return Example(
+        i,
+        "train",
+        "csa seven two charlie line up runway three one",
+        readback,
+        Verdict(verdict, errors),
+    )
+
+
+def test_rules_system_flags_a_wrong_runway():
+    system = RulesSystem({"csa"})
+    good = system.one(
+        "csa seven two charlie line up runway three one",
+        "line up runway three one csa seven two charlie",
+    )
+    bad = system.one(
+        "csa seven two charlie line up runway three one",
+        "line up runway one three csa seven two charlie",
+    )
+    assert good.verdict == "match"
+    assert bad.verdict == "mismatch" and bad.errors[0].heard == "13"
+
+
+def test_few_shot_is_balanced_and_reproducible():
+    pool = [ex(f"m{i}") for i in range(10)] + [ex(f"x{i}", "mismatch") for i in range(10)]
+    shots = few_shot(pool, 4, seed=1)
+    assert [s.id for s in shots] == [s.id for s in few_shot(pool, 4, seed=1)]
+    assert sum(s.label.verdict == "mismatch" for s in shots) == 2
+    assert few_shot(pool, 0, seed=1) == []
+
+
+def test_messages_put_shots_before_the_question():
+    shot = ex("s", "mismatch")
+    msgs = messages(ex("q"), [shot])
+    assert msgs[0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert [m["role"] for m in msgs] == ["system", "user", "assistant", "user"]
+    assert json.loads(msgs[2]["content"])["verdict"] == "mismatch"
+
+
+@pytest.fixture
+def chat_env(monkeypatch):
+    monkeypatch.setenv("GUARD_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("GUARD_API_KEY", "test-key")
+    monkeypatch.setenv("GUARD_MODEL", "test-model")
+
+
+def test_chat_system_parses_retries_and_caches(chat_env, monkeypatch, tmp_path):
+    calls = []
+
+    def fake_post(url, json, headers, timeout):
+        calls.append(url)
+        if len(calls) == 1:
+            return httpx.Response(429, request=httpx.Request("POST", url))
+        verdict = {
+            "verdict": "mismatch",
+            "errors": [{"kind": "runway", "expected": "31", "heard": "13"}],
+        }
+        content = f"```json\n{json_mod.dumps(verdict)}\n```"
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": content}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(baselines.httpx, "post", fake_post)
+    monkeypatch.setattr(baselines.time, "sleep", lambda s: None)
+    system = ChatSystem(tmp_path, concurrency=1)
+    first = system.predict([ex("a")])
+    assert first["a"].verdict == "mismatch" and first["a"].errors[0].heard == "13"
+    assert len(calls) == 2
+    system.predict([ex("a")])  # served from the disk cache
+    assert len(calls) == 2

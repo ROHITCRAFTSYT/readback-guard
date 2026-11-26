@@ -1,0 +1,154 @@
+"""Systems that produce a verdict for (instruction, readback): the rule-based Readback engine
+and any chat model behind an OpenAI-compatible endpoint."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Protocol
+
+import httpx
+from readback import rules
+from readback.compare import compare
+
+from readback_guard.build import Example
+from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict, parse_output, user_prompt
+
+RETRIES = 5
+RETRY_STATUS = {429, 500, 502, 503, 504}
+MAX_RETRY_AFTER = 60.0
+
+
+def _retry_after(resp: httpx.Response) -> float | None:
+    try:
+        return min(float(resp.headers.get("retry-after", "")), MAX_RETRY_AFTER)
+    except ValueError:
+        return None
+
+
+class System(Protocol):
+    name: str
+
+    def predict(self, examples: list[Example]) -> dict[str, Verdict | None]: ...
+
+
+class RulesSystem:
+    """Readback's ICAO-phraseology parser + comparator (Oct 2026), unchanged."""
+
+    name = "rules (Readback v0.1 parser + comparator)"
+
+    def __init__(self, designators: set[str]) -> None:
+        self.designators = designators
+
+    def one(self, instruction: str, readback: str) -> Verdict:
+        found = compare(
+            rules.parse(instruction, self.designators), rules.parse(readback, self.designators)
+        )
+        errors = tuple(
+            Mismatch(f.kind, f.expected, f.heard) for f in found if f.severity == "error"
+        )
+        return Verdict("mismatch" if errors else "match", errors)
+
+    def predict(self, examples: list[Example]) -> dict[str, Verdict | None]:
+        return {ex.id: self.one(ex.instruction, ex.readback) for ex in examples}
+
+
+def few_shot(pool: list[Example], k: int, seed: int) -> list[Example]:
+    """k training examples, half match and half mismatch, drawn reproducibly."""
+    if k <= 0:
+        return []
+    rng = random.Random(seed)
+    match = [e for e in pool if e.label.verdict == "match"]
+    mismatch = [e for e in pool if e.label.verdict == "mismatch"]
+    shots = rng.sample(mismatch, (k + 1) // 2) + rng.sample(match, k // 2)
+    rng.shuffle(shots)
+    return shots
+
+
+def messages(example: Example, shots: list[Example]) -> list[dict]:
+    out = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for s in shots:
+        out.append({"role": "user", "content": user_prompt(s.instruction, s.readback)})
+        out.append({"role": "assistant", "content": s.label.render()})
+    out.append({"role": "user", "content": user_prompt(example.instruction, example.readback)})
+    return out
+
+
+class ChatSystem:
+    """A chat model behind an OpenAI-compatible /chat/completions endpoint.
+
+    Configured from the environment: GUARD_BASE_URL (e.g. https://api.together.xyz/v1),
+    GUARD_API_KEY and GUARD_MODEL. Responses are cached on disk by request hash, so re-scoring
+    never pays twice.
+    """
+
+    def __init__(
+        self,
+        cache_dir: Path,
+        shots: list[Example] | None = None,
+        concurrency: int = 4,
+        max_tokens: int = 400,
+    ) -> None:
+        self.base_url = os.environ["GUARD_BASE_URL"].rstrip("/")
+        self.api_key = os.environ["GUARD_API_KEY"]
+        self.model = os.environ["GUARD_MODEL"]
+        self.shots = shots or []
+        self.cache_dir = cache_dir
+        self.concurrency = concurrency
+        self.max_tokens = max_tokens
+        self.name = f"{self.model} ({len(self.shots)}-shot)"
+
+    def _request(self, msgs: list[dict]) -> str:
+        body = {
+            "model": self.model,
+            "messages": msgs,
+            "temperature": 0,
+            "max_tokens": self.max_tokens,
+        }
+        keyed = json.dumps({"base_url": self.base_url, **body}, sort_keys=True)
+        path = self.cache_dir / f"{hashlib.sha256(keyed.encode()).hexdigest()}.json"
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))["content"]
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        delay = 2.0
+        for attempt in range(RETRIES + 1):
+            last = attempt == RETRIES
+            try:
+                resp = httpx.post(
+                    f"{self.base_url}/chat/completions", json=body, headers=headers, timeout=90
+                )
+            except httpx.TransportError:
+                if last:
+                    raise
+                time.sleep(delay)
+                delay *= 2
+                continue
+            if resp.status_code in RETRY_STATUS and not last:
+                time.sleep(_retry_after(resp) or delay)
+                delay *= 2
+                continue
+            resp.raise_for_status()
+            try:
+                content = resp.json()["choices"][0]["message"].get("content") or ""
+            except (KeyError, IndexError, TypeError, ValueError) as exc:
+                raise RuntimeError(f"unexpected response from {self.base_url}") from exc
+            if content:  # an empty reply is scored as invalid but not cached, so it's retried
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+                tmp.write_text(json.dumps({"content": content}), encoding="utf-8")
+                os.replace(tmp, path)  # atomic: a parallel reader never sees half a file
+            return content
+        raise RuntimeError("unreachable")
+
+    def predict(self, examples: list[Example]) -> dict[str, Verdict | None]:
+        def run(ex: Example) -> tuple[str, Verdict | None]:
+            return ex.id, parse_output(self._request(messages(ex, self.shots)))
+
+        with ThreadPoolExecutor(max_workers=self.concurrency) as pool:
+            return dict(pool.map(run, examples))
