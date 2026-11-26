@@ -122,10 +122,11 @@ digits the model splits wrongly ("one two eight zero hotel" read as flight level
 Learning which deviations matter is what fine-tuning has to teach. The base model has to clear
 these numbers *and* bring false alarms near the rules engine's.
 
-The free tier allows 200,000 tokens per day per model, which stopped these runs short.
-qwen3.8-27b on the other sets and the zero-shot rows are still to run. Responses are cached
-in `results/cache`, so a rerun only sends the new requests. The Adaption base model gets
-the same runs once it's chosen.
+These rows show what a general-purpose model does; they're context, not the comparison
+that counts. Groq's free tier (200,000 tokens per day per model) cut them short, and
+they stop here. The comparison that counts is the ~4B base model the Adaption run fine-tunes
+(picked from `training_models.list()`), zero-shot and 4-shot on every set, before and after
+training.
 
 ## Reproduce
 
