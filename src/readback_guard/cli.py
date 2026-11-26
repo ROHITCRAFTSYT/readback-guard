@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 import tomllib
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from dotenv import load_dotenv
 from readback.metrics import discover_designators
 
 from readback_guard import GENERATOR_VERSION
+from readback_guard.blind import ATCO2_FILE, ATCO2_URL, build_blind, candidates, load_atco2
 from readback_guard.build import NOT_AIRLINES, Example, build_examples, noisy_copy
 from readback_guard.corpus import FILES, HELDOUT_PERCENT, fetch, load_uwb
 from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict, user_prompt
@@ -185,12 +187,21 @@ def build_main() -> int:
         action="store_true",
         help="write and freeze the benchmark; needed to replace an already frozen one",
     )
+    ap.add_argument(
+        "--blind",
+        action="store_true",
+        help="build the local ATCO2 blind set from data/blind/atco2-review.jsonl",
+    )
     args = ap.parse_args()
     if args.fetch:
         fetch(args.raw)
+    if args.blind:
+        if args.fetch:
+            fetch_atco2(args.raw)
+        return blind_main(args.raw, args.seed, args.freeze)
     manifest_path = ROOT / "data" / "bench" / "manifest.json"
     if args.check:
-        problems = check(args.raw, args.seed, manifest_path)
+        problems = check(args.raw, args.seed, manifest_path) + check_blind(args.raw, args.seed)
         print("\n".join(problems) if problems else "reproduced")
         return 1 if problems else 0
     if manifest_path.exists() and not args.freeze:
@@ -213,8 +224,119 @@ def build_main() -> int:
     return 0
 
 
+BLIND_DIR = ROOT / "data" / "blind"  # gitignored: ATCO2's terms forbid sharing derived data
+BLIND_MANIFEST = ROOT / "data" / "bench" / "atco2-blind.manifest.json"  # committed: hashes only
+# Clip ids that Readback's October ATCO2 blind sets used (to grade its tagger and Glimmer
+# fine-tune). Kept locally, ids only, so the overlap flag can be rebuilt.
+READBACK_SEEN = BLIND_DIR / "readback-seen-ids.json"
+BLIND_FILES = ("atco2-candidates.jsonl", "atco2-review.jsonl", "atco2.jsonl", "atco2-noisy.jsonl")
+
+
+def blind_designators(clips: list) -> set[str]:
+    uwb = set(json.loads((ROOT / "data" / "bench" / "designators.json").read_text()))
+    return uwb | (discover_designators(c.text for c in clips) - NOT_AIRLINES)
+
+
+def build_blind_set(raw: Path, out_dir: Path, seed: int) -> dict:
+    """Build the ATCO2 blind set into out_dir from the local review decisions."""
+    clips, unparsed = load_atco2(raw)
+    designators = blind_designators(clips)
+    cands = candidates(clips, designators)
+    decisions = {d["id"]: d for d in read_jsonl(BLIND_DIR / "atco2-review.jsonl")}
+    seen = set(json.loads(READBACK_SEEN.read_text())) if READBACK_SEEN.exists() else set()
+    examples, pending = build_blind(cands, decisions, designators, seed, seen)
+    noisy = [noisy_copy(e, seed) for e in examples]
+    write_jsonl(out_dir / "atco2-candidates.jsonl", cands)
+    if out_dir != BLIND_DIR:
+        write_jsonl(out_dir / "atco2-review.jsonl", read_jsonl(BLIND_DIR / "atco2-review.jsonl"))
+    write_jsonl(out_dir / "atco2.jsonl", [e.to_dict() for e in examples])
+    write_jsonl(out_dir / "atco2-noisy.jsonl", [e.to_dict() for e in noisy])
+    write_jsonl(out_dir / "atco2-pending.jsonl", pending)
+    mismatch = [e for e in examples if e.label.verdict == "mismatch"]
+    kinds = [d["decision"] for d in decisions.values()]
+    return {
+        "generator_version": GENERATOR_VERSION,
+        "seed": seed,
+        "atco2_raw_sha256": sha256(raw / ATCO2_FILE),
+        "readback_seen_sha256": sha256(READBACK_SEEN) if READBACK_SEEN.exists() else None,
+        "counts": {
+            "clips_unparsed": unparsed,
+            "candidates": len(cands),
+            "reviewed_match": kinds.count("match"),
+            "reviewed_genuine": kinds.count("genuine"),
+            "reviewed_excluded": kinds.count("exclude"),
+            "pending_review": len(pending),
+            "examples": len(examples),
+            "mismatch": len(mismatch),
+            "by_error_type": dict(Counter(e.meta["error_type"] for e in mismatch)),
+            "airports": len({e.meta["airport"] for e in examples}),
+            "overlap_with_readback_blind": sum(e.meta["readback_blind_overlap"] for e in examples),
+        },
+        "sha256": {name: sha256(out_dir / name) for name in BLIND_FILES},
+    }
+
+
+def check_blind(raw: Path, seed: int) -> list[str]:
+    """Verify the local blind set against the committed manifest (skipped without it)."""
+    if not BLIND_MANIFEST.exists() or not (BLIND_DIR / "atco2-review.jsonl").exists():
+        return []
+    committed = json.loads(BLIND_MANIFEST.read_text(encoding="utf-8"))
+    problems = [
+        f"data/blind/{name} doesn't match the blind manifest"
+        for name, digest in committed["sha256"].items()
+        if not (BLIND_DIR / name).exists() or sha256(BLIND_DIR / name) != digest
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = build_blind_set(raw, Path(tmp), seed)
+    for key in ("generator_version", "atco2_raw_sha256", "counts", "sha256"):
+        if fresh[key] != committed.get(key):
+            problems.append(f"a fresh blind build gives a different {key}")
+    return problems
+
+
+def fetch_atco2(raw: Path) -> None:
+    """Download the ATCO2 1-hour test set (ATCO2 end-user terms apply; never commit it)."""
+    import httpx
+
+    target = raw / ATCO2_FILE
+    if target.exists():
+        return
+    raw.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".part")
+    with httpx.stream("GET", ATCO2_URL, follow_redirects=True, timeout=120) as resp:
+        resp.raise_for_status()
+        with tmp.open("wb") as fh:
+            for chunk in resp.iter_bytes():
+                fh.write(chunk)
+    tmp.replace(target)
+
+
+def blind_main(raw: Path, seed: int, freeze: bool) -> int:
+    if BLIND_MANIFEST.exists() and not freeze:
+        old = json.loads(BLIND_MANIFEST.read_text(encoding="utf-8"))
+        if "frozen_at" in old:
+            print(f"the blind set was frozen at {old['frozen_at']}; use --freeze to replace it",
+                  file=sys.stderr)  # fmt: skip
+            return 1
+    manifest = build_blind_set(raw, BLIND_DIR, seed)
+    if freeze:
+        if manifest["counts"]["pending_review"]:
+            print("not frozen: candidates await review in data/blind/atco2-pending.jsonl",
+                  file=sys.stderr)  # fmt: skip
+            return 1
+        manifest["frozen_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    BLIND_MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(manifest["counts"], indent=2))
+    return 0
+
+
 def load_set(name: str) -> list[Example]:
-    return [Example.from_dict(r) for r in read_jsonl(ROOT / "data" / "bench" / f"{name}.jsonl")]
+    folder = BLIND_DIR if name.startswith("atco2") else ROOT / "data" / "bench"
+    path = folder / f"{name}.jsonl"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found" + (" (ATCO2 sets are local only)" if
+                                folder == BLIND_DIR else ""))  # fmt: skip
+    return [Example.from_dict(r) for r in read_jsonl(path)]
 
 
 def _slug(text: str) -> str:
@@ -255,7 +377,8 @@ def render_table(results_dir: Path) -> str:
 def run_main() -> int:
     ap = argparse.ArgumentParser(description="Score a system on the frozen benchmark.")
     ap.add_argument("--system", choices=["rules", "chat"], required=True)
-    ap.add_argument("--sets", default=",".join(BENCH_SETS))
+    local = ("atco2", "atco2-noisy") if (BLIND_DIR / "atco2.jsonl").exists() else ()
+    ap.add_argument("--sets", default=",".join(BENCH_SETS + local))
     ap.add_argument("--shots", type=int, default=0, help="few-shot examples (chat only)")
     ap.add_argument("--limit", type=int, default=0, help="score a random subset of each set")
     ap.add_argument("--concurrency", type=int, default=4)

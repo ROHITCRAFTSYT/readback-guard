@@ -1,0 +1,32 @@
+{
+  "generator_version": "3",
+  "seed": 7,
+  "atco2_raw_sha256": "08087dad0de847015ae75430c59f17027b061539ce11895627c15f635ded2ad1",
+  "readback_seen_sha256": "097aeee3f5c43dd026fd8664172224624092e6d651ad681d27562058ea9cef17",
+  "counts": {
+    "clips_unparsed": 3,
+    "candidates": 129,
+    "reviewed_match": 79,
+    "reviewed_genuine": 1,
+    "reviewed_excluded": 49,
+    "pending_review": 0,
+    "examples": 149,
+    "mismatch": 70,
+    "by_error_type": {
+      "value": 28,
+      "genuine": 1,
+      "transposition": 12,
+      "callsign": 19,
+      "unanchored": 10
+    },
+    "airports": 7,
+    "overlap_with_readback_blind": 141
+  },
+  "sha256": {
+    "atco2-candidates.jsonl": "789d0421165c065655f5329111ce2d64b87ba1cf45e668afc063b33bc0ad5960",
+    "atco2-review.jsonl": "e77609657c16e10fcb9cdcdca5e223f6b4eda0007e42c0345aaa4a5415717982",
+    "atco2.jsonl": "503004a83aa4f281a02c54539700b02c356027d455b73c8cde7ba93c1c1aca93",
+    "atco2-noisy.jsonl": "9e2668c4f54f80bdc271c12fa09b4505e2a6f12a7d22176c7bad4c71a76e802b"
+  },
+  "frozen_at": "2026-11-26T14:40:10Z"
+}

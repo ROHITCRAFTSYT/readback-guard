@@ -42,6 +42,7 @@ radio transcribed by humans. Readback errors are planted, so every label is exac
 | `radar` | 675 | 287 | 246 | 20% of train sessions held out by hash (approach / area control) |
 | `tower-noisy`, `radar-noisy` | same | same | same | the same examples with transcription-style variation |
 | `genuine` | 19 | 19 | 19 | **real** readback errors in the corpus, found by hand review |
+| `atco2` (+ `atco2-noisy`) | 149 | 70 | 7 airports | **blind, second corpus**: ATCO2, hand-paired and reviewed; local only (see below) |
 
 - **No leakage.** Splits are by recording session. The published UWB test split shares session
   `TWR-34720N` with train, so it's dropped (moonshine-ai's session-disjoint list).
@@ -71,6 +72,29 @@ radio transcribed by humans. Readback errors are planted, so every label is exac
   the generator version, the seed and the pinned Readback commit.
   `guard-build --check` rebuilds everything from the raw corpus and verifies it byte for byte.
 
+## ATCO2 blind set (frozen 2026-11-26)
+
+A second corpus tests whether a model generalises beyond the Prague recordings it was
+trained around: ATCO2's 1-hour test set, 868 transmissions from 7 airports (Prague, Brno,
+Bratislava, Zurich, Bern, Sion, Sydney), transcribed by a different team.
+
+- **Pairing.** ATCO2 has no speaker roles, and most exchanges are split across files. Clip
+  ids hold the recording, a speaker channel and offsets, so each conversation is rebuilt
+  and consecutive transmissions on different channels become candidates (129).
+- **Hand review.** Every candidate was checked: 79 correct readbacks, 1 genuine error (a
+  callsign read back as ...952 for ...951), and 49 excluded (pilot spoke first, controller
+  replies, reports, cut-off or ambiguous fragments). Correct readbacks then get planted errors
+  exactly like the UWB sets: 149 examples, 70 mismatches.
+- **Local only.** ATCO2's terms don't allow sharing derived data. The candidates, decisions
+  and built set stay in `data/blind/` (gitignored). Only
+  [`data/bench/atco2-blind.manifest.json`](data/bench/atco2-blind.manifest.json), with counts and
+  SHA-256 hashes of every local file and of the source parquet, is committed. That proves the
+  set was frozen before any model trained on Adaption.
+- **Overlap.** 141 of 149 examples use clips that Readback's October blind sets also used to
+  grade its tagger and Glimmer fine-tune (never the rules engine). That only matters when
+  scoring those older models; the flag is kept per example.
+- **Rebuild locally:** `uv run guard-build --fetch --blind` (needs the review file).
+
 ## Results so far
 
 | System | tower | radar | tower-noisy | radar-noisy |
@@ -78,7 +102,7 @@ radio transcribed by humans. Readback errors are planted, so every label is exac
 | Rules engine (Readback, Oct 2026): recall | 85.8% | 74.9% | 85.8% | 70.7% |
 | Rules engine: false alarms | 0.2% | 0.5% | 0.2% | 0.3% |
 
-On `genuine` the rules engine catches 13 of 19 real errors (68.4%). It catches **none** of
+On `genuine` the rules engine catches 13 of 19 real errors (68.4%). On the ATCO2 blind set (other airports, other transcribers) recall is 78.6% and false alarms rise to 3.8%, against 0.2–0.5% on UWB. It catches **none** of
 the 83 `unanchored` errors and loses flight-level recall under noise. That's the headroom a trained model has to win. Full table, including
 F1, localisation and per-set details: [`results/RESULTS.md`](results/RESULTS.md).
 Base-model zero-shot and few-shot baselines come next, through `guard-run --system chat`
@@ -114,8 +138,8 @@ with labels and metadata.
   digits too), but check per-type recall rather than the headline alone.
 - Omitted readback items aren't scored. Pilots legitimately shorten readbacks, and checking
   omissions needs a phraseology decision first.
-- A blind set from a different corpus (ATCO2, other airports) is planned. Its labels will
-  stay local under ATCO2's terms, with only a hash committed.
+- The ATCO2 blind set is small (149) and has only one genuine error; most of its errors are
+  planted. Report it as a generalisation check, not a headline.
 
 ## Provenance and licences
 
