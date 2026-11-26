@@ -1,0 +1,115 @@
+{
+  "system": "qwen3.8-27b, 4-shot (Groq, n<=100/set)",
+  "run_at": "2026-11-26T18:09:10Z",
+  "limit": 100,
+  "sets": {
+    "tower": {
+      "n": 100,
+      "n_mismatch": 43,
+      "n_match": 57,
+      "recall": 1.0,
+      "false_alarm_rate": 0.2982456140350877,
+      "precision": 0.7166666666666667,
+      "f1": 0.8349514563106796,
+      "localization": 0.8372093023255814,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.02,
+      "recall_by_kind": {
+        "callsign": [
+          18,
+          18
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          23,
+          23
+        ],
+        "speed": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          18,
+          18
+        ],
+        "transposition": [
+          9,
+          9
+        ],
+        "unanchored": [
+          4,
+          4
+        ],
+        "value": [
+          12,
+          12
+        ]
+      }
+    },
+    "radar": {
+      "n": 100,
+      "n_mismatch": 37,
+      "n_match": 63,
+      "recall": 1.0,
+      "false_alarm_rate": 0.42857142857142855,
+      "precision": 0.578125,
+      "f1": 0.7326732673267327,
+      "localization": 0.8108108108108109,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.03,
+      "recall_by_kind": {
+        "callsign": [
+          13,
+          13
+        ],
+        "flight_level": [
+          13,
+          13
+        ],
+        "frequency": [
+          4,
+          4
+        ],
+        "heading": [
+          3,
+          3
+        ],
+        "runway": [
+          2,
+          2
+        ],
+        "speed": [
+          1,
+          1
+        ],
+        "squawk": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          13,
+          13
+        ],
+        "transposition": [
+          3,
+          3
+        ],
+        "unanchored": [
+          4,
+          4
+        ],
+        "value": [
+          17,
+          17
+        ]
+      }
+    }
+  }
+}

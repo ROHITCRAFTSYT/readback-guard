@@ -20,7 +20,7 @@ from readback.compare import compare
 from readback_guard.build import Example
 from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict, parse_output, user_prompt
 
-RETRIES = 5
+RETRIES = 10  # free tiers throttle hard; a 429 waits for Retry-After instead of failing
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRY_AFTER = 60.0
 
@@ -83,9 +83,10 @@ def messages(example: Example, shots: list[Example]) -> list[dict]:
 class ChatSystem:
     """A chat model behind an OpenAI-compatible /chat/completions endpoint.
 
-    Configured from the environment: GUARD_BASE_URL (e.g. https://api.together.xyz/v1),
-    GUARD_API_KEY and GUARD_MODEL. Responses are cached on disk by request hash, so re-scoring
-    never pays twice.
+    Configured from the environment: GUARD_BASE_URL (e.g. https://api.groq.com/openai/v1),
+    GUARD_API_KEY and GUARD_MODEL. GUARD_EXTRA_BODY is optional JSON merged into each request,
+    e.g. {"reasoning_effort": "low"} for reasoning models; GUARD_MAX_TOKENS overrides the
+    output budget. Responses are cached on disk by request hash, so re-scoring never pays twice.
     """
 
     def __init__(
@@ -93,7 +94,7 @@ class ChatSystem:
         cache_dir: Path,
         shots: list[Example] | None = None,
         concurrency: int = 4,
-        max_tokens: int = 400,
+        max_tokens: int | None = None,
     ) -> None:
         self.base_url = os.environ["GUARD_BASE_URL"].rstrip("/")
         self.api_key = os.environ["GUARD_API_KEY"]
@@ -101,7 +102,10 @@ class ChatSystem:
         self.shots = shots or []
         self.cache_dir = cache_dir
         self.concurrency = concurrency
-        self.max_tokens = max_tokens
+        self.max_tokens = max_tokens or int(os.environ.get("GUARD_MAX_TOKENS", "400"))
+        self.extra = json.loads(os.environ.get("GUARD_EXTRA_BODY") or "{}")
+        if not isinstance(self.extra, dict):
+            raise ValueError("GUARD_EXTRA_BODY must be a JSON object")
         self.name = f"{self.model} ({len(self.shots)}-shot)"
 
     def _request(self, msgs: list[dict]) -> str:
@@ -110,6 +114,7 @@ class ChatSystem:
             "messages": msgs,
             "temperature": 0,
             "max_tokens": self.max_tokens,
+            **self.extra,
         }
         keyed = json.dumps({"base_url": self.base_url, **body}, sort_keys=True)
         path = self.cache_dir / f"{hashlib.sha256(keyed.encode()).hexdigest()}.json"
@@ -127,11 +132,13 @@ class ChatSystem:
                 if last:
                     raise
                 time.sleep(delay)
-                delay *= 2
+                delay = min(delay * 2, MAX_RETRY_AFTER)
                 continue
             if resp.status_code in RETRY_STATUS and not last:
-                time.sleep(_retry_after(resp) or delay)
-                delay *= 2
+                # Retry-After is often a few seconds even when the per-minute budget is
+                # spent, so back off exponentially as well (capped).
+                time.sleep(max(_retry_after(resp) or 0.0, delay))
+                delay = min(delay * 2, MAX_RETRY_AFTER)
                 continue
             resp.raise_for_status()
             try:

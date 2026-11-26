@@ -105,8 +105,27 @@ Bratislava, Zurich, Bern, Sion, Sydney), transcribed by a different team.
 On `genuine` the rules engine catches 13 of 19 real errors (68.4%). On the ATCO2 blind set (other airports, other transcribers) recall is 78.6% and false alarms rise to 3.8%, against 0.2–0.5% on UWB. It catches **none** of
 the 83 `unanchored` errors and loses flight-level recall under noise. That's the headroom a trained model has to win. Full table, including
 F1, localisation and per-set details: [`results/RESULTS.md`](results/RESULTS.md).
-Base-model zero-shot and few-shot baselines come next, through `guard-run --system chat`
-against the same base model the Adaption run uses.
+
+### Off-the-shelf LLMs (4-shot, Groq, same random n≤100 per set)
+
+| System | tower | radar | tower-noisy | radar-noisy | genuine | atco2 |
+|---|---|---|---|---|---|---|
+| Rules engine: recall / false alarms | 90.7 / 0.0 | 83.8 / 0.0 | 90.7 / 0.0 | 81.1 / 0.0 | 68.4 / 0.0 | 80.0 / 4.0 |
+| gpt-oss-20b: recall / false alarms | 90.7 / 28.1 | 97.3 / 47.6 | 83.7 / 42.1 | 94.6 / 57.1 | 94.7 / 0.0 | 84.0 / 18.0 |
+| qwen3.8-27b: recall / false alarms | 100 / 29.8 | 100 / 42.9 | — | — | — | — |
+
+The general models catch more errors than the rules engine, including the unanchored ones it
+misses entirely. But they flag 18–57% of *correct* readbacks, which is unusable on a frequency.
+Most false alarms come from the habits of real readbacks: a clipped or omitted callsign
+("air fra"), a frequency read back in part ("zero two seven five" for 120.275), or a run of
+digits the model splits wrongly ("one two eight zero hotel" read as flight level 1280).
+Learning which deviations matter is what fine-tuning has to teach. The base model has to clear
+these numbers *and* bring false alarms near the rules engine's.
+
+The free tier allows 200,000 tokens per day per model, which stopped these runs short.
+qwen3.8-27b on the other sets and the zero-shot rows are still to run. Responses are cached
+in `results/cache`, so a rerun only sends the new requests. The Adaption base model gets
+the same runs once it's chosen.
 
 ## Reproduce
 
