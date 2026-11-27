@@ -73,11 +73,12 @@ def model_class(adapter: Path | None):
 
 def apply_adapter(model, adapter: Path):
     """Merge a LoRA adapter, failing loudly if its weights didn't land on the model."""
-    try:
-        from peft import PeftModel
-    except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "peft"], check=True)
-        from peft import PeftModel
+    # Kaggle's image ships torchao 0.10, which current peft refuses to import alongside.
+    # Nothing here uses torchao, so remove it before peft is imported.
+    pip = [sys.executable, "-m", "pip"]
+    subprocess.run([*pip, "uninstall", "-y", "-q", "torchao"], check=False)
+    subprocess.run([*pip, "install", "-q", "-U", "peft"], check=True)
+    from peft import PeftModel
 
     model = PeftModel.from_pretrained(model, adapter)
     lora_b = [p for n, p in model.named_parameters() if "lora_B" in n]
