@@ -128,6 +128,21 @@ they stop here. The comparison that counts is the ~4B base model the Adaption ru
 (picked from `training_models.list()`), zero-shot and 4-shot on every set, before and after
 training.
 
+### Base model before fine-tuning: Qwen3.5-4B (full sets, Kaggle T4)
+
+| Qwen3.5-4B base: recall / false alarms | tower | radar | tower-noisy | radar-noisy | genuine |
+|---|---|---|---|---|---|
+| zero-shot | 99.1 / 36.0 | 95.8 / 36.9 | 93.2 / 63.1 | 92.3 / 62.1 | 94.7 / 0.0 |
+| 4-shot | 97.9 / 48.7 | 98.3 / 42.3 | 97.0 / 69.6 | 97.2 / 66.5 | 100 / 0.0 |
+
+This is the model the Adaption run fine-tunes, scored on every example (not a sample) with
+thinking off and greedy decoding. Its output is almost always valid JSON (invalid ≤0.3%), and it
+catches nearly every error. But it flags 36–49% of correct clean readbacks and 62–70% of
+noisy ones. Few-shot examples make it flag more, not less. So prompting alone won't fix false
+alarms. That's the target for fine-tuning: keep recall above 90% and bring false alarms down
+toward the rules engine's 0–4%. Answers came from the transformers path (fp16) because vLLM
+didn't start on the T4. ATCO2 isn't scored here, because its text can't leave this machine.
+
 ## Reproduce
 
 ```bash
