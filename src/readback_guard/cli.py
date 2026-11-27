@@ -92,14 +92,7 @@ def build(raw: Path, out: Path, seed: int) -> dict:
             genuine += _apply_reviews(flagged, split, decisions)[1]
             noisy = [noisy_copy(e, seed) for e in examples]
             files["seed/train.jsonl"] = [e.to_dict() for e in examples + noisy]
-            files["seed/adaption-seed.jsonl"] = [
-                {
-                    "prompt": seed_prompt(e.instruction, e.readback),
-                    "completion": e.label.render(),
-                    "id": e.id,
-                }
-                for e in examples + noisy
-            ]
+            files["seed/adaption-seed.jsonl"] = adaption_rows(examples + noisy)
             counts[split] = {
                 "examples": len(examples) + len(noisy),
                 "flagged_skipped": len(flagged),
@@ -140,6 +133,68 @@ def build(raw: Path, out: Path, seed: int) -> dict:
         "seed_sha256": {rel: sha256(out / rel) for rel in sorted(files) if rel.startswith("seed/")},
     }
     return manifest
+
+
+SEED_V2_DIR = ROOT / "data" / "seed-v2"
+SEED_V2_MANIFEST = SEED_V2_DIR / "manifest.json"
+
+
+def adaption_rows(examples: list[Example]) -> list[dict]:
+    return [
+        {
+            "prompt": seed_prompt(e.instruction, e.readback),
+            "completion": e.label.render(),
+            "id": e.id,
+        }
+        for e in examples
+    ]
+
+
+def build_seed_v2(raw: Path, out: Path, seed: int) -> dict:
+    """Write seed v2 (train, Adaption upload, dev) under `out` and return its manifest."""
+    from readback_guard.seed_v2 import DEV_PERCENT, SEED_V2_VERSION, build_v2, counts
+
+    corpus = load_uwb(raw)
+    designators = set(json.loads((ROOT / "data" / "bench" / "designators.json").read_text()))
+    examples, _ = build_examples(
+        corpus.splits["train"], "train", designators, seed, corpus.sessions
+    )
+    real = [e for e in examples if e.meta.get("source") == "real"]
+    sets = build_v2(real, designators, seed)
+    files = {
+        "train.jsonl": [e.to_dict() for e in sets["train"]],
+        "adaption-seed.jsonl": adaption_rows(sets["train"]),
+        "dev.jsonl": [e.to_dict() for e in sets["dev"]],
+        "dev-noisy.jsonl": [e.to_dict() for e in sets["dev-noisy"]],
+    }
+    for rel, rows in files.items():
+        write_jsonl(out / rel, rows)
+    return {
+        "seed_v2_version": SEED_V2_VERSION,
+        "readback_rev": readback_rev(),
+        "seed": seed,
+        "dev_percent": DEV_PERCENT,
+        "raw_sha256": {name: sha256(raw / name) for name in sorted(FILES)},
+        "counts": {name: counts(sets[name]) for name in ("train", "dev")},
+        "sha256": {rel: sha256(out / rel) for rel in sorted(files)},
+    }
+
+
+def check_seed_v2(raw: Path, seed: int) -> list[str]:
+    if not SEED_V2_MANIFEST.exists():
+        return []
+    committed = json.loads(SEED_V2_MANIFEST.read_text(encoding="utf-8"))
+    problems = [
+        f"data/seed-v2/{rel} on disk doesn't match its manifest"
+        for rel, digest in committed["sha256"].items()
+        if not (SEED_V2_DIR / rel).exists() or sha256(SEED_V2_DIR / rel) != digest
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = build_seed_v2(raw, Path(tmp), seed)
+    for key in ("seed_v2_version", "raw_sha256", "sha256", "counts"):
+        if fresh[key] != committed.get(key):
+            problems.append(f"a fresh seed v2 build gives a different {key}")
+    return problems
 
 
 def installed_readback_rev() -> str | None:
@@ -192,16 +247,32 @@ def build_main() -> int:
         action="store_true",
         help="build the local ATCO2 blind set from data/blind/atco2-review.jsonl",
     )
+    ap.add_argument(
+        "--seed-v2",
+        action="store_true",
+        help="build training seed v2 (generator v4) and its dev split under data/seed-v2",
+    )
     args = ap.parse_args()
     if args.fetch:
         fetch(args.raw)
+    if args.seed_v2 and not args.check:
+        manifest = build_seed_v2(args.raw, SEED_V2_DIR, args.seed)
+        SEED_V2_MANIFEST.write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
+        print(json.dumps(manifest["counts"], indent=2))
+        return 0
     if args.blind:
         if args.fetch:
             fetch_atco2(args.raw)
         return blind_main(args.raw, args.seed, args.freeze)
     manifest_path = ROOT / "data" / "bench" / "manifest.json"
     if args.check:
-        problems = check(args.raw, args.seed, manifest_path) + check_blind(args.raw, args.seed)
+        problems = (
+            check(args.raw, args.seed, manifest_path)
+            + check_blind(args.raw, args.seed)
+            + check_seed_v2(args.raw, args.seed)
+        )
         print("\n".join(problems) if problems else "reproduced")
         return 1 if problems else 0
     if manifest_path.exists() and not args.freeze:
@@ -331,7 +402,12 @@ def blind_main(raw: Path, seed: int, freeze: bool) -> int:
 
 
 def load_set(name: str) -> list[Example]:
-    folder = BLIND_DIR if name.startswith("atco2") else ROOT / "data" / "bench"
+    if name.startswith("atco2"):
+        folder = BLIND_DIR
+    elif name.startswith("dev"):
+        folder = SEED_V2_DIR
+    else:
+        folder = ROOT / "data" / "bench"
     path = folder / f"{name}.jsonl"
     if not path.exists():
         raise FileNotFoundError(f"{path} not found" + (" (ATCO2 sets are local only)" if

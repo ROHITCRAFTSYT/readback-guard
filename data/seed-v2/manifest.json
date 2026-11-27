@@ -1,0 +1,54 @@
+{
+  "seed_v2_version": "4",
+  "readback_rev": "25561eea4f39f7f48fa382f3f467d2e6a8fe84a2",
+  "seed": 7,
+  "dev_percent": 10,
+  "raw_sha256": {
+    "uwb_atcc_splits.csv": "951e8f47b3b264ce993957e763dcb53183c9e4c92b80642499c0f05d4a51897f",
+    "uwb_atcc_test.parquet": "6a637e5b035c4e22bdf880554c900c3a775eac46c10dc9713e827dd6cbf38783",
+    "uwb_atcc_train-00000-of-00002-4a9602acfde9f517.parquet": "0dcb6fbecc22116d74c8e079e367a379225b517874f5de803373389a9b0aa2b3",
+    "uwb_atcc_train-00001-of-00002-91082fb03180a296.parquet": "ca9535c5ccf2d8a318b4835a9dfece6e00026d69b664e5002b16e8e83d0f5829"
+  },
+  "counts": {
+    "train": {
+      "examples": 15855,
+      "match": 7968,
+      "mismatch": 7887,
+      "sessions": 830,
+      "clean_by_type": {
+        "callsign": 804,
+        "drop_callsign": 545,
+        "drop_designator": 512,
+        "drop_element": 51,
+        "partial_frequency": 178,
+        "real": 1370,
+        "transposition": 663,
+        "unanchored": 216,
+        "value": 946
+      }
+    },
+    "dev": {
+      "examples": 530,
+      "match": 263,
+      "mismatch": 267,
+      "sessions": 98,
+      "clean_by_type": {
+        "callsign": 77,
+        "drop_callsign": 54,
+        "drop_designator": 59,
+        "drop_element": 4,
+        "partial_frequency": 19,
+        "real": 127,
+        "transposition": 74,
+        "unanchored": 12,
+        "value": 104
+      }
+    }
+  },
+  "sha256": {
+    "adaption-seed.jsonl": "6094543b98e25c100cffddda83b612d02c8d96b9f243f87e69508597f3a8ee76",
+    "dev-noisy.jsonl": "ea13a33b9c0488c86f7e0785fd2442f8dc40d43caa5ba989fc8bd4a0a7f84548",
+    "dev.jsonl": "ad3a7b0d1a09618063589545d2cc79753274a90ad0b5bce72d950970cdd57e50",
+    "train.jsonl": "3753c3c15739d004854a7fb5b73f4eedde1799e988f7f50034a68e2a0bfb9eec"
+  }
+}

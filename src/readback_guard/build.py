@@ -283,22 +283,28 @@ def plant(
     methods = ["anchored", "unanchored", "transposition"]
     first = rng.choices(methods, weights=PLANT_WEIGHTS)[0]
     for how in [first] + [m for m in methods if m != first]:
-        if how == "unanchored":
-            res = unanchored_error(ins_text, rb_text, designators, rng)
-            if res is not None:
-                return res[0], res[1], "unanchored"
-            continue
-        if how == "anchored":
-            got = inject_error(ins_text, rb_text, designators, rng)
-        else:
-            got = transpose_error(ins_text, rb_text, rng)
-        if got is None:
-            continue
-        mutated, info = got
-        mismatch = _label_planted(ins_text, normalized(rb_text), mutated, designators)
-        if mismatch is not None:
-            return mutated, mismatch, info["type"]
+        if (res := plant_with(how, ins_text, rb_text, designators, rng)) is not None:
+            return res
     return None
+
+
+def plant_with(
+    how: str, ins_text: str, rb_text: str, designators: set[str], rng: random.Random
+) -> tuple[str, Mismatch, str] | None:
+    """Plant one error with one method: "anchored" (a value next to its keyword, or the
+    callsign), "unanchored" or "transposition". None when the method can't apply here."""
+    if how == "unanchored":
+        res = unanchored_error(ins_text, rb_text, designators, rng)
+        return None if res is None else (res[0], res[1], "unanchored")
+    if how == "anchored":
+        got = inject_error(ins_text, rb_text, designators, rng)
+    else:
+        got = transpose_error(ins_text, rb_text, rng)
+    if got is None:
+        return None
+    mutated, info = got
+    mismatch = _label_planted(ins_text, normalized(rb_text), mutated, designators)
+    return None if mismatch is None else (mutated, mismatch, info["type"])
 
 
 def normalized(text: str) -> str:

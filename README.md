@@ -201,6 +201,31 @@ copy of each) from the 928 training sessions only. Pairs either check flags are 
 (Forge, Blueprint, Expand) and AutoScientist. `data/seed/train.jsonl` holds the same examples
 with labels and metadata.
 
+### Seed v2 (generator v4, for r2)
+
+`guard-build --seed-v2` writes `data/seed-v2/`. It uses the same real training pairs as v1, so the
+v1 seed and the benchmark stay byte-identical. It aims at the two things r1 got wrong: false
+alarms on correct readbacks that leave something out, and misses when digits are written as
+numerals.
+
+- **More planted errors per pair.** Anchored planting runs twice, so a second element or the callsign can
+  be hit. Unanchored and transposition planting also run. Each label is exact.
+- **Correct readbacks that leave something out (match).** The callsign dropped, the airline name dropped,
+  one whole element dropped, or a frequency read back in part ("one two zero decimal two seven
+  five" read back as "two seven five"). Every number left must be a piece of an instruction
+  number, and the near-miss check must find nothing.
+- **A numeral copy of every example**, next to the usual noisy copy.
+- **A `dev` split**: 10% of training sessions by hash (98 sessions), for error analysis, so the
+  benchmark never has to be used for that.
+
+| | rows | match / mismatch | sessions |
+|---|---:|---:|---:|
+| train (clean + 2 noisy copies) | 15,855 | 7,968 / 7,887 | 830 |
+| dev (clean; `dev-noisy` alongside) | 530 | 263 / 267 | 98 |
+
+`manifest.json` records the counts by type and the file hashes. `guard-build --check`
+rebuilds seed v2 along with everything else.
+
 ## Limitations
 
 - `tower` is a single airport's tower (runway 31/13 dominates); `radar` covers flight levels,

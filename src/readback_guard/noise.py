@@ -80,8 +80,13 @@ def _numerals(tokens: list[str]) -> list[str]:
     return merged
 
 
-def add_noise(text: str, rng: random.Random, strength: float = 1.0) -> str:
-    """Apply a random mix of meaning-preserving transcription variations."""
+def add_noise(
+    text: str, rng: random.Random, strength: float = 1.0, numerals: bool | None = None
+) -> str:
+    """Apply a random mix of meaning-preserving transcription variations.
+
+    `numerals` forces digit runs to be written as numerals (True) or kept as words (False);
+    by default that is drawn at random like the other variations."""
     p = min(max(strength, 0.0), 1.0)
     toks = text.lower().split()
 
@@ -110,6 +115,6 @@ def add_noise(text: str, rng: random.Random, strength: float = 1.0) -> str:
             out.append(t)
     toks = out
 
-    if rng.random() < 0.4 * p:
+    if (rng.random() < 0.4 * p) if numerals is None else numerals:
         toks = _numerals(toks)
     return " ".join(toks)
