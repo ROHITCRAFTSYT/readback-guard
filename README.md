@@ -143,6 +143,27 @@ alarms. That's the target for fine-tuning: keep recall above 90% and bring false
 toward the rules engine's 0–4%. Answers came from the transformers path (fp16) because vLLM
 didn't start on the T4. ATCO2 isn't scored here, because its text can't leave this machine.
 
+### After fine-tuning: Readback-Guard r1 (Qwen3.5-4B + AutoScientist LoRA)
+
+Trained on Adaption from the raw seed (5,198 rows, exact labels, no Adaptive Data rewriting and no
+synthetic rows): AutoScientist, 3 iterations, best LoRA r32/α64, 3 epochs, lr 5e-5. Both rows below
+use the same zero-shot single-turn prompt the model was trained on, on every example.
+
+| recall / false alarms (%) | tower | radar | tower-noisy | radar-noisy | genuine |
+|---|---|---|---|---|---|
+| Rules engine | 85.8 / 0.2 | 74.9 / 0.5 | 85.8 / 0.2 | 70.7 / 0.3 | 68.4 / 0 |
+| Qwen3.5-4B base | 95.3 / 26.8 | 92.7 / 27.8 | 86.9 / 52.2 | 87.5 / 50.3 | 94.7 / 0 |
+| **Readback-Guard r1** | **99.4 / 5.2** | **95.8 / 6.4** | **94.7 / 4.9** | **86.1 / 6.7** | **100 / 0** |
+
+Fine-tuning cuts false alarms five- to tenfold (from 27–52% to 5–7%) while keeping or raising
+recall. It catches 142 of 166 `unanchored` errors (86%), which the rules engine misses entirely,
+and all 19 real errors in `genuine`. Localisation (naming the right element and values) rises
+from 53–68% to 92–97%. Invalid output is 0%. Two gaps remain: false alarms are still well above
+the rules engine's 0.2–0.5%, and on `radar-noisy` recall is no better than the base model
+(transpositions 30/42, frequencies 11/22). AutoScientist's own win rate against the base model
+was 0.658; this benchmark is the measure that matters. Not yet scored: the ATCO2 blind set
+(local only).
+
 ## Reproduce
 
 ```bash
