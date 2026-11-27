@@ -55,14 +55,42 @@ def find_adapter(name: str) -> Path:
         if name in p.parent.as_posix()
     ]
     if len(found) != 1:
-        raise SystemExit(f"need exactly one adapter folder matching {name!r}, found {found}")
+        raise RuntimeError(f"need exactly one adapter folder matching {name!r}, found {found}")
     return found[0]
+
+
+def model_class(adapter: Path | None):
+    """The class the adapter was trained on (its weight names follow that class's modules)."""
+    import transformers
+
+    config = adapter / "config.json" if adapter else None
+    if config and config.exists():
+        arch = json.loads(config.read_text(encoding="utf-8")).get("architectures", [None])[0]
+        if arch and hasattr(transformers, arch):
+            return getattr(transformers, arch)
+    return transformers.AutoModelForCausalLM
+
+
+def apply_adapter(model, adapter: Path):
+    """Merge a LoRA adapter, failing loudly if its weights didn't land on the model."""
+    try:
+        from peft import PeftModel
+    except ImportError:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "peft"], check=True)
+        from peft import PeftModel
+
+    model = PeftModel.from_pretrained(model, adapter)
+    lora_b = [p for n, p in model.named_parameters() if "lora_B" in n]
+    if not lora_b or any(float(p.abs().sum()) == 0 for p in lora_b):
+        raise RuntimeError(f"adapter weights not applied ({len(lora_b)} lora_B tensors)")
+    print(f"applied {len(lora_b)} lora_B tensors", flush=True)
+    return model.merge_and_unload()
 
 
 def load_model(model_id: str):
     """Return (tokenizer, model) for a hub id or an "adapter:<name>" LoRA, fp16 on the GPU."""
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
 
     adapter = None
     base_id = model_id
@@ -75,13 +103,11 @@ def load_model(model_id: str):
     tok = AutoTokenizer.from_pretrained(tok_source, padding_side="left")
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(
+    model = model_class(adapter).from_pretrained(
         base_id, torch_dtype=torch.float16, device_map="auto"
     )
     if adapter:
-        from peft import PeftModel
-
-        model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+        model = apply_adapter(model, adapter)
     return tok, model.eval()
 
 
@@ -109,26 +135,41 @@ def with_transformers(rows: list[dict]) -> dict[str, str]:
     import torch
 
     answers: dict[str, str] = {}
-    for (model_id, max_tokens, kwargs), batch in groups(rows).items():
-        tok, model = load_model(model_id)
-        prompts = [
-            tok.apply_chat_template(
-                r["body"]["messages"], tokenize=False, add_generation_prompt=True,
-                **json.loads(kwargs),
-            )
-            for r in batch
-        ]  # fmt: skip
-        order = sorted(range(len(batch)), key=lambda i: len(prompts[i]))
-        for start in range(0, len(order), BATCH):
-            idx = order[start : start + BATCH]
-            enc = tok([prompts[i] for i in idx], return_tensors="pt", padding=True).to(model.device)
-            with torch.no_grad():
-                gen = model.generate(**enc, max_new_tokens=max_tokens, do_sample=False)
-            for i, seq in zip(idx, gen, strict=True):
-                text = tok.decode(seq[enc["input_ids"].shape[1] :], skip_special_tokens=True)
-                answers[batch[i]["key"]] = text
-            print(f"{model_id}: {min(start + BATCH, len(order))}/{len(order)}", flush=True)
+    # Adapters first, so a broken adapter shows up in minutes rather than after the base run.
+    todo = sorted(groups(rows).items(), key=lambda g: not g[0][0].startswith(ADAPTER_PREFIX))
+    for (model_id, max_tokens, kwargs), batch in todo:
+        try:
+            answers.update(generate(model_id, max_tokens, json.loads(kwargs), batch))
+        except Exception as exc:  # noqa: BLE001 - keep the other models' answers
+            print(f"{model_id} failed: {type(exc).__name__}: {exc}", flush=True)
+        finally:
+            torch.cuda.empty_cache()
     return answers
+
+
+def generate(model_id: str, max_tokens: int, kwargs: dict, batch: list[dict]) -> dict[str, str]:
+    import torch
+
+    tok, model = load_model(model_id)
+    prompts = [
+        tok.apply_chat_template(
+            r["body"]["messages"], tokenize=False, add_generation_prompt=True, **kwargs
+        )
+        for r in batch
+    ]  # fmt: skip
+    out: dict[str, str] = {}
+    order = sorted(range(len(batch)), key=lambda i: len(prompts[i]))
+    for start in range(0, len(order), BATCH):
+        idx = order[start : start + BATCH]
+        enc = tok([prompts[i] for i in idx], return_tensors="pt", padding=True).to(model.device)
+        with torch.no_grad():
+            gen = model.generate(**enc, max_new_tokens=max_tokens, do_sample=False)
+        for i, seq in zip(idx, gen, strict=True):
+            out[batch[i]["key"]] = tok.decode(
+                seq[enc["input_ids"].shape[1] :], skip_special_tokens=True
+            )
+        print(f"{model_id}: {min(start + BATCH, len(order))}/{len(order)}", flush=True)
+    return out
 
 
 def main() -> None:
