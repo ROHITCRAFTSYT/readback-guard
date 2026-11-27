@@ -18,7 +18,14 @@ from readback import rules
 from readback.compare import compare
 
 from readback_guard.build import Example
-from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict, parse_output, user_prompt
+from readback_guard.schema import (
+    SYSTEM_PROMPT,
+    Mismatch,
+    Verdict,
+    parse_output,
+    seed_prompt,
+    user_prompt,
+)
 
 RETRIES = 10  # free tiers throttle hard; a 429 waits for Retry-After instead of failing
 RETRY_STATUS = {429, 500, 502, 503, 504}
@@ -71,7 +78,12 @@ def few_shot(pool: list[Example], k: int, seed: int) -> list[Example]:
     return shots
 
 
-def messages(example: Example, shots: list[Example]) -> list[dict]:
+def messages(example: Example, shots: list[Example], single_turn: bool = False) -> list[dict]:
+    if single_turn:
+        # The fine-tune is trained on the seed prompt as one user turn; evaluate it the same way.
+        if shots:
+            raise ValueError("single-turn prompts are zero-shot")
+        return [{"role": "user", "content": seed_prompt(example.instruction, example.readback)}]
     out = [{"role": "system", "content": SYSTEM_PROMPT}]
     for s in shots:
         out.append({"role": "user", "content": user_prompt(s.instruction, s.readback)})
@@ -108,7 +120,11 @@ class ChatSystem:
         shots: list[Example] | None = None,
         concurrency: int = 4,
         max_tokens: int | None = None,
+        single_turn: bool = False,
     ) -> None:
+        if single_turn and shots:
+            raise ValueError("single-turn prompts are zero-shot")
+        self.single_turn = single_turn
         self.base_url = os.environ["GUARD_BASE_URL"].rstrip("/")
         self.api_key = os.environ.get("GUARD_API_KEY", "")
         self.model = os.environ["GUARD_MODEL"]
@@ -119,7 +135,8 @@ class ChatSystem:
         self.extra = json.loads(os.environ.get("GUARD_EXTRA_BODY") or "{}")
         if not isinstance(self.extra, dict):
             raise ValueError("GUARD_EXTRA_BODY must be a JSON object")
-        self.name = f"{self.model} ({len(self.shots)}-shot)"
+        turn = ", single-turn" if single_turn else ""
+        self.name = f"{self.model} ({len(self.shots)}-shot{turn})"
         # Export mode: cache misses are collected here (key -> request body) instead of sent,
         # so another machine can answer them (see guard-run --export and guard-import).
         self.pending: dict[str, dict] | None = None
@@ -173,7 +190,8 @@ class ChatSystem:
 
     def predict(self, examples: list[Example]) -> dict[str, Verdict | None]:
         def run(ex: Example) -> tuple[str, Verdict | None]:
-            return ex.id, parse_output(self._request(messages(ex, self.shots)))
+            msgs = messages(ex, self.shots, self.single_turn)
+            return ex.id, parse_output(self._request(msgs))
 
         with ThreadPoolExecutor(max_workers=self.concurrency) as pool:
             return dict(pool.map(run, examples))

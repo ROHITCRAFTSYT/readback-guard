@@ -51,6 +51,21 @@ def test_messages_put_shots_before_the_question():
     assert json.loads(msgs[2]["content"])["verdict"] == "mismatch"
 
 
+def test_single_turn_messages_match_the_training_seed_prompt():
+    q = ex("q")
+    msgs = messages(q, [], single_turn=True)
+    assert msgs == [{"role": "user", "content": f"{SYSTEM_PROMPT}\n\nController: "
+                     f"{q.instruction}\nPilot: {q.readback}"}]  # fmt: skip
+    with pytest.raises(ValueError):
+        messages(q, [ex("s")], single_turn=True)
+
+
+def test_single_turn_chat_system_rejects_shots(chat_env, tmp_path):
+    with pytest.raises(ValueError):
+        ChatSystem(tmp_path, shots=[ex("s")], single_turn=True)
+    assert "single-turn" in ChatSystem(tmp_path, single_turn=True).name
+
+
 @pytest.fixture
 def chat_env(monkeypatch):
     monkeypatch.setenv("GUARD_BASE_URL", "https://example.invalid/v1")

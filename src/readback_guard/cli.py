@@ -22,7 +22,7 @@ from readback_guard import GENERATOR_VERSION
 from readback_guard.blind import ATCO2_FILE, ATCO2_URL, build_blind, candidates, load_atco2
 from readback_guard.build import NOT_AIRLINES, Example, build_examples, noisy_copy
 from readback_guard.corpus import FILES, HELDOUT_PERCENT, fetch, load_uwb
-from readback_guard.schema import SYSTEM_PROMPT, Mismatch, Verdict, user_prompt
+from readback_guard.schema import Mismatch, Verdict, seed_prompt
 from readback_guard.score import score
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,7 +94,7 @@ def build(raw: Path, out: Path, seed: int) -> dict:
             files["seed/train.jsonl"] = [e.to_dict() for e in examples + noisy]
             files["seed/adaption-seed.jsonl"] = [
                 {
-                    "prompt": f"{SYSTEM_PROMPT}\n\n{user_prompt(e.instruction, e.readback)}",
+                    "prompt": seed_prompt(e.instruction, e.readback),
                     "completion": e.label.render(),
                     "id": e.id,
                 }
@@ -374,13 +374,16 @@ def render_table(results_dir: Path) -> str:
     )
 
 
-def chat_system(shots: int, concurrency: int):
+def chat_system(shots: int, concurrency: int, single_turn: bool = False):
     from readback_guard.baselines import ChatSystem, few_shot
 
     pool = [Example.from_dict(r) for r in read_jsonl(ROOT / "data" / "seed" / "train.jsonl")]
     pool = [e for e in pool if not e.meta.get("noise")]
     return ChatSystem(
-        ROOT / "results" / "cache", shots=few_shot(pool, shots, SEED), concurrency=concurrency
+        ROOT / "results" / "cache",
+        shots=few_shot(pool, shots, SEED),
+        concurrency=concurrency,
+        single_turn=single_turn,
     )
 
 
@@ -403,7 +406,7 @@ def export_requests(args: argparse.Namespace) -> int:
     if local:  # ATCO2's terms don't allow sharing derived text, so it never leaves this machine
         print(f"skipping {', '.join(local)}: ATCO2-derived text stays local")
         sets = [s for s in sets if not s.startswith("atco2")]
-    system = chat_system(args.shots, args.concurrency)
+    system = chat_system(args.shots, args.concurrency, args.single_turn)
     system.pending = {}
     for set_name in sets:
         system.predict(sampled(set_name, args.limit))
@@ -439,6 +442,11 @@ def run_main() -> int:
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--label", default="", help="name for this system in the results table")
     ap.add_argument(
+        "--single-turn",
+        action="store_true",
+        help="chat only, zero-shot: send the seed's training prompt as one user message",
+    )
+    ap.add_argument(
         "--export",
         type=Path,
         help="chat only: write the uncached requests to this JSONL instead of sending them",
@@ -454,7 +462,7 @@ def run_main() -> int:
 
         system = RulesSystem(designators)
     else:
-        system = chat_system(args.shots, args.concurrency)
+        system = chat_system(args.shots, args.concurrency, args.single_turn)
     name = args.label or system.name
     result = {
         "system": name,

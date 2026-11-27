@@ -7,6 +7,11 @@ Output: /kaggle/working/responses.jsonl with {"key", "content"} lines for `guard
 
 vLLM is tried first. If it can't run on this GPU (older GPUs or new architectures), the script
 falls back to plain transformers generation. Both are greedy (temperature 0).
+
+A fine-tuned LoRA adapter is named in the request as "adapter:<name>". Attach the adapter files
+as a second dataset; the script finds the folder under /kaggle/input whose path contains <name>
+and holds adapter_config.json, loads the base model that config names, and merges the adapter.
+Adapter requests always use transformers.
 """
 
 from __future__ import annotations
@@ -40,6 +45,46 @@ def groups(rows: list[dict]) -> dict[tuple, list[dict]]:
     return out
 
 
+ADAPTER_PREFIX = "adapter:"
+
+
+def find_adapter(name: str) -> Path:
+    found = [
+        p.parent
+        for p in Path("/kaggle/input").rglob("adapter_config.json")
+        if name in p.parent.as_posix()
+    ]
+    if len(found) != 1:
+        raise SystemExit(f"need exactly one adapter folder matching {name!r}, found {found}")
+    return found[0]
+
+
+def load_model(model_id: str):
+    """Return (tokenizer, model) for a hub id or an "adapter:<name>" LoRA, fp16 on the GPU."""
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    adapter = None
+    base_id = model_id
+    if model_id.startswith(ADAPTER_PREFIX):
+        adapter = find_adapter(model_id.removeprefix(ADAPTER_PREFIX))
+        config = json.loads((adapter / "adapter_config.json").read_text(encoding="utf-8"))
+        base_id = config["base_model_name_or_path"]
+        print(f"adapter {adapter} on base {base_id}", flush=True)
+    tok_source = adapter if adapter and (adapter / "tokenizer_config.json").exists() else base_id
+    tok = AutoTokenizer.from_pretrained(tok_source, padding_side="left")
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    model = AutoModelForCausalLM.from_pretrained(
+        base_id, torch_dtype=torch.float16, device_map="auto"
+    )
+    if adapter:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+    return tok, model.eval()
+
+
 def with_vllm(rows: list[dict]) -> dict[str, str]:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm"], check=True)
     from vllm import LLM, SamplingParams
@@ -62,16 +107,10 @@ def with_vllm(rows: list[dict]) -> dict[str, str]:
 
 def with_transformers(rows: list[dict]) -> dict[str, str]:
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     answers: dict[str, str] = {}
     for (model_id, max_tokens, kwargs), batch in groups(rows).items():
-        tok = AutoTokenizer.from_pretrained(model_id, padding_side="left")
-        if tok.pad_token is None:
-            tok.pad_token = tok.eos_token
-        model = AutoModelForCausalLM.from_pretrained(
-            model_id, torch_dtype=torch.float16, device_map="auto"
-        ).eval()
+        tok, model = load_model(model_id)
         prompts = [
             tok.apply_chat_template(
                 r["body"]["messages"], tokenize=False, add_generation_prompt=True,
@@ -95,11 +134,14 @@ def with_transformers(rows: list[dict]) -> dict[str, str]:
 def main() -> None:
     rows = load_requests()
     print(f"{len(rows)} requests", flush=True)
-    try:
-        answers = with_vllm(rows)
-    except Exception as exc:  # noqa: BLE001 - any vLLM failure means: use the fallback
-        print(f"vLLM failed ({type(exc).__name__}: {exc}); falling back to transformers")
+    if any(r["body"]["model"].startswith(ADAPTER_PREFIX) for r in rows):
         answers = with_transformers(rows)
+    else:
+        try:
+            answers = with_vllm(rows)
+        except Exception as exc:  # noqa: BLE001 - any vLLM failure means: use the fallback
+            print(f"vLLM failed ({type(exc).__name__}: {exc}); falling back to transformers")
+            answers = with_transformers(rows)
     with OUT.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps({"key": r["key"], "content": answers.get(r["key"], "")}) + "\n")

@@ -45,6 +45,11 @@ def user_prompt(instruction: str, readback: str) -> str:
     return f"Controller: {instruction}\nPilot: {readback}"
 
 
+def seed_prompt(instruction: str, readback: str) -> str:
+    """The single-turn prompt the Adaption seed is trained on: instructions, then the pair."""
+    return f"{SYSTEM_PROMPT}\n\n{user_prompt(instruction, readback)}"
+
+
 @dataclass(frozen=True)
 class Mismatch:
     kind: str

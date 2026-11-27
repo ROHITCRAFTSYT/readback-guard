@@ -169,6 +169,10 @@ uv run guard-import responses.jsonl
 uv run guard-run --system chat --shots 4 --sets tower,radar,tower-noisy,radar-noisy,genuine
 ```
 
+For the fine-tune, set `GUARD_MODEL=adapter:<name>`, attach the LoRA files as a second Kaggle
+dataset whose path contains `<name>`, and add `--single-turn` so the model sees its prompt
+exactly as it was trained (the seed's single user message, zero-shot).
+
 ## Training seed for Adaption
 
 `data/seed/adaption-seed.jsonl`: 5,198 prompt/completion rows (2,599 examples plus a noisy
