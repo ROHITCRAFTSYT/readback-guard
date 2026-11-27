@@ -139,6 +139,21 @@ GUARD_BASE_URL=... GUARD_API_KEY=... GUARD_MODEL=... uv run guard-run --system c
 uv run pytest -q
 ```
 
+Models with no hosted endpoint (the Qwen3.5-4B base model, and the fine-tune) are answered on a
+Kaggle GPU. `guard-run --export` writes the exact requests it would send, without sending them.
+[`kaggle/answer_requests.py`](kaggle/answer_requests.py) answers them with vLLM, or transformers
+if vLLM won't run, and `guard-import` puts the answers in the cache. The normal `guard-run`
+then scores them offline. ATCO2 requests are never exported.
+
+```bash
+export GUARD_BASE_URL=kaggle-vllm GUARD_MODEL=Qwen/Qwen3.5-4B \
+  GUARD_EXTRA_BODY='{"chat_template_kwargs": {"enable_thinking": false}}'
+uv run guard-run --system chat --shots 4 --export requests.jsonl
+# attach requests.jsonl to kaggle/answer_requests.py as a dataset, run it on a GPU, then:
+uv run guard-import responses.jsonl
+uv run guard-run --system chat --shots 4 --sets tower,radar,tower-noisy,radar-noisy,genuine
+```
+
 ## Training seed for Adaption
 
 `data/seed/adaption-seed.jsonl`: 5,198 prompt/completion rows (2,599 examples plus a noisy

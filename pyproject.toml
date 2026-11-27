@@ -17,6 +17,7 @@ dependencies = [
 [project.scripts]
 guard-build = "readback_guard.cli:build_main"
 guard-run = "readback_guard.cli:run_main"
+guard-import = "readback_guard.cli:import_main"
 
 [dependency-groups]
 dev = [

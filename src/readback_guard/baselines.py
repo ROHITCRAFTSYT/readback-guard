@@ -80,6 +80,19 @@ def messages(example: Example, shots: list[Example]) -> list[dict]:
     return out
 
 
+def cache_key(base_url: str, body: dict) -> str:
+    keyed = json.dumps({"base_url": base_url, **body}, sort_keys=True)
+    return hashlib.sha256(keyed.encode()).hexdigest()
+
+
+def write_cached(cache_dir: Path, key: str, content: str) -> None:
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    path = cache_dir / f"{key}.json"
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps({"content": content}), encoding="utf-8")
+    os.replace(tmp, path)  # atomic: a parallel reader never sees half a file
+
+
 class ChatSystem:
     """A chat model behind an OpenAI-compatible /chat/completions endpoint.
 
@@ -97,7 +110,7 @@ class ChatSystem:
         max_tokens: int | None = None,
     ) -> None:
         self.base_url = os.environ["GUARD_BASE_URL"].rstrip("/")
-        self.api_key = os.environ["GUARD_API_KEY"]
+        self.api_key = os.environ.get("GUARD_API_KEY", "")
         self.model = os.environ["GUARD_MODEL"]
         self.shots = shots or []
         self.cache_dir = cache_dir
@@ -107,6 +120,10 @@ class ChatSystem:
         if not isinstance(self.extra, dict):
             raise ValueError("GUARD_EXTRA_BODY must be a JSON object")
         self.name = f"{self.model} ({len(self.shots)}-shot)"
+        # Export mode: cache misses are collected here (key -> request body) instead of sent,
+        # so another machine can answer them (see guard-run --export and guard-import).
+        self.pending: dict[str, dict] | None = None
+        self._lock = threading.Lock()
 
     def _request(self, msgs: list[dict]) -> str:
         body = {
@@ -116,10 +133,14 @@ class ChatSystem:
             "max_tokens": self.max_tokens,
             **self.extra,
         }
-        keyed = json.dumps({"base_url": self.base_url, **body}, sort_keys=True)
-        path = self.cache_dir / f"{hashlib.sha256(keyed.encode()).hexdigest()}.json"
+        key = cache_key(self.base_url, body)
+        path = self.cache_dir / f"{key}.json"
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))["content"]
+        if self.pending is not None:
+            with self._lock:
+                self.pending[key] = body
+            return ""
         headers = {"Authorization": f"Bearer {self.api_key}"}
         delay = 2.0
         for attempt in range(RETRIES + 1):
@@ -146,10 +167,7 @@ class ChatSystem:
             except (KeyError, IndexError, TypeError, ValueError) as exc:
                 raise RuntimeError(f"unexpected response from {self.base_url}") from exc
             if content:  # an empty reply is scored as invalid but not cached, so it's retried
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
-                tmp.write_text(json.dumps({"content": content}), encoding="utf-8")
-                os.replace(tmp, path)  # atomic: a parallel reader never sees half a file
+                write_cached(self.cache_dir, key, content)
             return content
         raise RuntimeError("unreachable")
 

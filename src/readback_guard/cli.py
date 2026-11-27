@@ -374,6 +374,61 @@ def render_table(results_dir: Path) -> str:
     )
 
 
+def chat_system(shots: int, concurrency: int):
+    from readback_guard.baselines import ChatSystem, few_shot
+
+    pool = [Example.from_dict(r) for r in read_jsonl(ROOT / "data" / "seed" / "train.jsonl")]
+    pool = [e for e in pool if not e.meta.get("noise")]
+    return ChatSystem(
+        ROOT / "results" / "cache", shots=few_shot(pool, shots, SEED), concurrency=concurrency
+    )
+
+
+def sampled(set_name: str, limit: int) -> list[Example]:
+    examples = load_set(set_name)
+    if limit and len(examples) > limit:
+        examples = random.Random(SEED).sample(examples, limit)
+    return examples
+
+
+def export_requests(args: argparse.Namespace) -> int:
+    """Collect the requests guard-run would send, for a machine with a GPU to answer.
+
+    Same sets, sampling, shots and env (GUARD_BASE_URL is only a cache label here), so after
+    guard-import the normal guard-run finds every answer in the cache."""
+    if args.system != "chat":
+        raise SystemExit("--export only applies to --system chat")
+    sets = args.sets.split(",")
+    local = [s for s in sets if s.startswith("atco2")]
+    if local:  # ATCO2's terms don't allow sharing derived text, so it never leaves this machine
+        print(f"skipping {', '.join(local)}: ATCO2-derived text stays local")
+        sets = [s for s in sets if not s.startswith("atco2")]
+    system = chat_system(args.shots, args.concurrency)
+    system.pending = {}
+    for set_name in sets:
+        system.predict(sampled(set_name, args.limit))
+    rows = [{"key": k, "body": b} for k, b in sorted(system.pending.items())]
+    write_jsonl(args.export, rows)
+    print(f"{len(rows)} uncached requests -> {args.export}")
+    return 0
+
+
+def import_main() -> int:
+    ap = argparse.ArgumentParser(description="Load answers to exported requests into the cache.")
+    ap.add_argument("responses", type=Path, help='JSONL of {"key": ..., "content": ...}')
+    args = ap.parse_args()
+    from readback_guard.baselines import write_cached
+
+    rows = read_jsonl(args.responses)
+    for r in rows:
+        if not re.fullmatch(r"[0-9a-f]{64}", r["key"]):
+            raise SystemExit(f"bad cache key: {r['key']!r}")
+        # Empty replies are cached too, so the scoring run stays offline (they score invalid).
+        write_cached(ROOT / "results" / "cache", r["key"], r["content"] or "")
+    print(f"imported {len(rows)} responses")
+    return 0
+
+
 def run_main() -> int:
     ap = argparse.ArgumentParser(description="Score a system on the frozen benchmark.")
     ap.add_argument("--system", choices=["rules", "chat"], required=True)
@@ -383,8 +438,15 @@ def run_main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="score a random subset of each set")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--label", default="", help="name for this system in the results table")
+    ap.add_argument(
+        "--export",
+        type=Path,
+        help="chat only: write the uncached requests to this JSONL instead of sending them",
+    )
     args = ap.parse_args()
     load_dotenv(ROOT / ".env")
+    if args.export:
+        return export_requests(args)
 
     designators = set(json.loads((ROOT / "data" / "bench" / "designators.json").read_text()))
     if args.system == "rules":
@@ -392,15 +454,7 @@ def run_main() -> int:
 
         system = RulesSystem(designators)
     else:
-        from readback_guard.baselines import ChatSystem, few_shot
-
-        pool = [Example.from_dict(r) for r in read_jsonl(ROOT / "data" / "seed" / "train.jsonl")]
-        pool = [e for e in pool if not e.meta.get("noise")]
-        system = ChatSystem(
-            ROOT / "results" / "cache",
-            shots=few_shot(pool, args.shots, SEED),
-            concurrency=args.concurrency,
-        )
+        system = chat_system(args.shots, args.concurrency)
     name = args.label or system.name
     result = {
         "system": name,
@@ -409,9 +463,7 @@ def run_main() -> int:
         "sets": {},
     }
     for set_name in args.sets.split(","):
-        examples = load_set(set_name)
-        if args.limit and len(examples) > args.limit:
-            examples = random.Random(SEED).sample(examples, args.limit)
+        examples = sampled(set_name, args.limit)
         preds = system.predict(examples)
         s = score(examples, preds)
         result["sets"][set_name] = s.to_dict()

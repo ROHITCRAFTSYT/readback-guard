@@ -84,3 +84,25 @@ def test_chat_system_parses_retries_and_caches(chat_env, monkeypatch, tmp_path):
     assert len(calls) == 2
     system.predict([ex("a")])  # served from the disk cache
     assert len(calls) == 2
+
+
+def test_export_mode_collects_requests_and_imported_answers_are_served(chat_env, monkeypatch,
+                                                                      tmp_path):  # fmt: skip
+    def no_network(*args, **kwargs):
+        raise AssertionError("export mode must not send requests")
+
+    monkeypatch.setattr(baselines.httpx, "post", no_network)
+    monkeypatch.setenv("GUARD_EXTRA_BODY", '{"chat_template_kwargs": {"enable_thinking": false}}')
+    system = ChatSystem(tmp_path, concurrency=2)
+    system.pending = {}
+    system.predict([ex("a"), ex("b", readback="line up runway one three")])
+    assert len(system.pending) == 2
+    key, body = next(iter(system.pending.items()))
+    assert key == baselines.cache_key("https://example.invalid/v1", body)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+
+    for k in system.pending:
+        baselines.write_cached(tmp_path, k, '{"verdict": "match", "errors": [], "action": ""}')
+    fresh = ChatSystem(tmp_path, concurrency=1)  # a normal run now needs no network at all
+    out = fresh.predict([ex("a"), ex("b", readback="line up runway one three")])
+    assert {v.verdict for v in out.values()} == {"match"}
