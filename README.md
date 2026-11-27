@@ -164,6 +164,23 @@ the rules engine's 0.2–0.5%, and on `radar-noisy` recall is no better than the
 was 0.658; this benchmark is the measure that matters. Not yet scored: the ATCO2 blind set
 (local only).
 
+### Readback-Guard r2 (seed v2)
+
+Trained on Adaption from the raw seed v2 (15,855 rows; see below): AutoScientist, 3 iterations,
+best LoRA r64/α128, 2 epochs, lr 1e-4 (win rate 0.671). Same single-turn prompt as above.
+
+| recall / false alarms (%) | tower | radar | tower-noisy | radar-noisy | genuine | dev | dev-noisy |
+|---|---|---|---|---|---|---|---|
+| Readback-Guard r1 | 99.4 / 5.2 | 95.8 / 6.4 | 94.7 / 4.9 | 86.1 / 6.7 | 100 / 0 | 93.6 / 6.5 | 85.4 / 4.2 |
+| **Readback-Guard r2** | **99.7 / 1.4** | **99.0 / 1.8** | **98.2 / 1.6** | **97.2 / 2.3** | **100 / 0** | **97.8 / 0.8** | **97.4 / 1.9** |
+
+r2 cuts false alarms by about two thirds again (to 1.4–2.3%) and raises recall on every set,
+most on `radar-noisy` (86.1% → 97.2%). By error type, across the four benchmark sets: value
+444/448, callsign 452/452, transposition 180/182, unanchored 154/166 (93%, up from 86%).
+Localisation is 97–98%, and invalid output is 0%. Several of the remaining false alarms come
+from clipped reference transcripts ("runway one tango" against "runway one three"). Not yet
+scored: the ATCO2 blind set (local only).
+
 ## Reproduce
 
 ```bash

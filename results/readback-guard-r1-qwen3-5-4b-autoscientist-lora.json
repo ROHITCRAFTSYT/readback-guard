@@ -1,6 +1,6 @@
 {
   "system": "Readback-Guard r1 (Qwen3.5-4B + AutoScientist LoRA)",
-  "run_at": "2026-11-27T12:55:59Z",
+  "run_at": "2026-11-27T17:33:43Z",
   "limit": 0,
   "sets": {
     "tower": {
@@ -316,6 +316,142 @@
         "genuine": [
           19,
           19
+        ]
+      }
+    },
+    "dev": {
+      "n": 530,
+      "n_mismatch": 267,
+      "n_match": 263,
+      "recall": 0.9363295880149812,
+      "false_alarm_rate": 0.06463878326996197,
+      "precision": 0.9363295880149812,
+      "f1": 0.9363295880149812,
+      "localization": 0.932,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          9,
+          11
+        ],
+        "callsign": [
+          71,
+          77
+        ],
+        "flight_level": [
+          95,
+          95
+        ],
+        "frequency": [
+          25,
+          32
+        ],
+        "heading": [
+          30,
+          30
+        ],
+        "qnh": [
+          0,
+          1
+        ],
+        "runway": [
+          15,
+          15
+        ],
+        "speed": [
+          2,
+          3
+        ],
+        "squawk": [
+          3,
+          3
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          71,
+          77
+        ],
+        "transposition": [
+          72,
+          74
+        ],
+        "unanchored": [
+          9,
+          12
+        ],
+        "value": [
+          98,
+          104
+        ]
+      }
+    },
+    "dev-noisy": {
+      "n": 530,
+      "n_mismatch": 267,
+      "n_match": 263,
+      "recall": 0.8539325842696629,
+      "false_alarm_rate": 0.04182509505703422,
+      "precision": 0.9539748953974896,
+      "f1": 0.9011857707509882,
+      "localization": 0.9342105263157895,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          8,
+          11
+        ],
+        "callsign": [
+          68,
+          77
+        ],
+        "flight_level": [
+          91,
+          95
+        ],
+        "frequency": [
+          12,
+          32
+        ],
+        "heading": [
+          30,
+          30
+        ],
+        "qnh": [
+          0,
+          1
+        ],
+        "runway": [
+          14,
+          15
+        ],
+        "speed": [
+          2,
+          3
+        ],
+        "squawk": [
+          3,
+          3
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          68,
+          77
+        ],
+        "transposition": [
+          61,
+          74
+        ],
+        "unanchored": [
+          8,
+          12
+        ],
+        "value": [
+          91,
+          104
         ]
       }
     }
