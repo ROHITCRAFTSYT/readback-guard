@@ -141,7 +141,7 @@ catches nearly every error. But it flags 36–49% of correct clean readbacks and
 noisy ones. Few-shot examples make it flag more, not less. So prompting alone won't fix false
 alarms. That's the target for fine-tuning: keep recall above 90% and bring false alarms down
 toward the rules engine's 0–4%. Answers came from the transformers path (fp16) because vLLM
-didn't start on the T4. ATCO2 isn't scored here, because its text can't leave this machine.
+didn't start on the T4. ATCO2 can't leave this machine, so it's scored locally (see below).
 
 ### After fine-tuning: Readback-Guard r1 (Qwen3.5-4B + AutoScientist LoRA)
 
@@ -161,8 +161,7 @@ and all 19 real errors in `genuine`. Localisation (naming the right element and 
 from 53–68% to 92–97%. Invalid output is 0%. Two gaps remain: false alarms are still well above
 the rules engine's 0.2–0.5%, and on `radar-noisy` recall is no better than the base model
 (transpositions 30/42, frequencies 11/22). AutoScientist's own win rate against the base model
-was 0.658; this benchmark is the measure that matters. Not yet scored: the ATCO2 blind set
-(local only).
+was 0.658; this benchmark is the measure that matters. ATCO2 results are below, with r2's.
 
 ### Readback-Guard r2 (seed v2)
 
@@ -178,8 +177,27 @@ r2 cuts false alarms by about two thirds again (to 1.4–2.3%) and raises recall
 most on `radar-noisy` (86.1% → 97.2%). By error type, across the four benchmark sets: value
 444/448, callsign 452/452, transposition 180/182, unanchored 154/166 (93%, up from 86%).
 Localisation is 97–98%, and invalid output is 0%. Several of the remaining false alarms come
-from clipped reference transcripts ("runway one tango" against "runway one three"). Not yet
-scored: the ATCO2 blind set (local only).
+from clipped reference transcripts ("runway one tango" against "runway one three").
+
+### ATCO2 blind set (r2, r1 and base, scored locally)
+
+ATCO2's text can't leave this machine, so these answers come from llama.cpp on CPU instead of
+Kaggle. Each LoRA was merged into the base model and converted to Q8_0 GGUF, and the same
+single-turn prompt was used, with thinking off and greedy decoding. On 9 benchmark requests, the Q8 CPU
+answers were identical to the Kaggle fp16 answers.
+
+| recall / false alarms (%) | atco2 | atco2-noisy |
+|---|---|---|
+| Rules engine | 78.6 / 3.8 | 77.1 / 3.8 |
+| Qwen3.5-4B base | 92.9 / 19.0 | 87.1 / 43.0 |
+| Readback-Guard r1 | 97.1 / 7.6 | 94.3 / 6.3 |
+| **Readback-Guard r2** | **95.7 / 1.3** | **94.3 / 1.3** |
+
+On airports and transcribers it never saw, r2 raises one false alarm in 79 correct readbacks
+on each set (r1 raises 6 and 5, the base model 15 and 34). Its F1 is 97.1% and 96.4% (r1: 94.4%,
+93.6%), and localisation is 97–98.5% (r1: 87–94%). On the clean set r2 misses one more error than
+r1 (67/70 against 68/70: a callsign). On the noisy set both catch 66/70. r2 is the
+first model here whose false alarms on ATCO2 are below the rules engine's 3.8%.
 
 ## Reproduce
 
@@ -210,6 +228,11 @@ uv run guard-run --system chat --shots 4 --sets tower,radar,tower-noisy,radar-no
 For the fine-tune, set `GUARD_MODEL=adapter:<name>`, attach the LoRA files as a second Kaggle
 dataset whose path contains `<name>`, and add `--single-turn` so the model sees its prompt
 exactly as it was trained (the seed's single user message, zero-shot).
+
+ATCO2 goes to a local server instead: merge the LoRA into the base model, convert it to GGUF, and serve it
+with llama.cpp's `llama-server` on `127.0.0.1`. Then run `guard-run --system chat --single-turn
+--sets atco2,atco2-noisy` with `GUARD_BASE_URL` pointing at that server. Raise `GUARD_TIMEOUT`
+(seconds) for a slow CPU.
 
 ## Training seed for Adaption
 
