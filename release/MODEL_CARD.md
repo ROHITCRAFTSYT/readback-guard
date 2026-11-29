@@ -103,7 +103,8 @@ print(json.loads(tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tok
 # {'verdict': 'match', 'errors': [], 'action': ''}
 ```
 
-Written for transformers 5.24.1, peft 0.22.0 and torch 2.15. The model needs about 9 GB of memory in 16-bit.
+Checked on a Kaggle T4 (float16) with transformers 5.24.1, peft 0.22.0 and torch 2.11: the output
+above is what it printed. The model needs about 9 GB of memory in 16-bit.
 
 Output schema:
 
