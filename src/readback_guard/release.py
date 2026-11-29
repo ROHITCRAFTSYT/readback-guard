@@ -72,7 +72,7 @@ def kaggle_instance(owner: str, slug: str, instance: str, card: str) -> dict:
         "licenseName": KAGGLE_LICENCE,
         "fineTunable": True,
         "trainingData": ["https://huggingface.co/datasets/Jzuluaga/uwb_atcc"],
-        "modelInstanceType": "Unspecified",
+        "modelInstanceType": "ExternalVariant",  # fine-tuned from a model outside Kaggle
         "baseModelInstanceId": 0,
         "externalBaseModelUrl": f"https://huggingface.co/{PUBLIC_BASE}",
     }

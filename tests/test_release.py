@@ -47,6 +47,9 @@ def test_stage_writes_private_kaggle_metadata_without_yaml_header(adapter, tmp_p
     assert not meta["description"].startswith("---")
     assert meta["description"].startswith("# Readback-Guard r2")
     assert (inst["modelSlug"], inst["instanceSlug"]) == ("slug", "lora")
+    # Kaggle refuses an external base model unless the type says so.
+    assert inst["modelInstanceType"] == "ExternalVariant"
+    assert inst["externalBaseModelUrl"] == "https://huggingface.co/Qwen/Qwen3.5-4B"
 
 
 def test_stage_refuses_an_incomplete_adapter_or_a_non_empty_target(adapter, tmp_path):
