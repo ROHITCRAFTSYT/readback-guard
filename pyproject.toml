@@ -18,6 +18,7 @@ dependencies = [
 guard-build = "readback_guard.cli:build_main"
 guard-run = "readback_guard.cli:run_main"
 guard-import = "readback_guard.cli:import_main"
+guard-release = "readback_guard.release:main"
 
 [dependency-groups]
 dev = [

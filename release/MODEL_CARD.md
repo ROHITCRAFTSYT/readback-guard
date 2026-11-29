@@ -1,0 +1,151 @@
+---
+license: cc-by-nc-sa-4.0
+base_model: Qwen/Qwen3.5-4B
+library_name: peft
+pipeline_tag: text-generation
+language:
+  - en
+tags:
+  - lora
+  - air-traffic-control
+  - aviation-safety
+  - readback
+  - adaption
+  - autoscientist
+datasets:
+  - Jzuluaga/uwb_atcc
+---
+
+# Readback-Guard r2
+
+A LoRA adapter for [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B). It checks a pilot's readback against
+the controller's instruction. It takes the two transcripts, which can include speech-recognition noise.
+It returns strict JSON: `match`, `mismatch` or `unclear`, each wrong element with the expected and
+heard values, and what the controller should say.
+
+Trained end to end on [Adaption](https://adaptionlabs.ai): a raw seed dataset uploaded to Adaption, then three AutoScientist
+iterations, for the Adaptive Intelligence Challenge (Adaption × HackCulture, 2026).
+
+> **Not for operational use.** This is a research model. It has not been certified or validated
+> for live air traffic control, and it must not be the only check on a real readback.
+
+## Results
+
+Recall is the share of wrong readbacks flagged. False alarms are the share of correct readbacks
+flagged (`unclear` counts as flagged). Every model row uses the same zero-shot single-turn prompt (below),
+greedy decoding and every example in each set (not a sample). The UWB and `genuine` columns ran in
+fp16 on a Kaggle T4. The ATCO2 columns ran locally on CPU at Q8_0 (see below).
+
+| recall / false alarms (%) | tower | radar | tower-noisy | radar-noisy | genuine | ATCO2 | ATCO2-noisy |
+|---|---|---|---|---|---|---|---|
+| Rules engine (Readback, Oct 2026) | 85.8 / 0.2 | 74.9 / 0.5 | 85.8 / 0.2 | 70.7 / 0.3 | 68.4 / 0 | 78.6 / 3.8 | 77.1 / 3.8 |
+| Qwen3.5-4B base | 95.3 / 26.8 | 92.7 / 27.8 | 86.9 / 52.2 | 87.5 / 50.3 | 94.7 / 0 | 92.9 / 19.0 | 87.1 / 43.0 |
+| Readback-Guard r1 | 99.4 / 5.2 | 95.8 / 6.4 | 94.7 / 4.9 | 86.1 / 6.7 | 100 / 0 | 97.1 / 7.6 | 94.3 / 6.3 |
+| **Readback-Guard r2 (this model)** | **99.7 / 1.4** | **99.0 / 1.8** | **98.2 / 1.6** | **97.2 / 2.3** | **100 / 0** | **95.7 / 1.3** | **94.3 / 1.3** |
+
+r2's F1 is 96.4–100% on every set, and localisation (naming the right element and both values)
+is 97–98.5% on all but `genuine` (84%). It returned invalid JSON on 0% of requests.
+
+- Against the base model, false alarms fall from 19–52% to 1.3–2.3% (every set but `genuine`, which
+  has no correct readbacks), and recall rises on every set.
+- It catches 154 of 166 `unanchored` errors (93%): an echoed value without its keyword, which the
+  rules engine misses entirely.
+- On **ATCO2** (7 other airports and other transcribers, never trained on), it flags 1 of 79
+  correct readbacks on each set. That is the only model here below the rules engine's 3.8%. On the clean set it
+  misses one more error than r1 (67/70 against 68/70, a callsign).
+
+### The benchmark
+
+| set | examples | errors | what it is |
+|---|---:|---:|---|
+| `tower` | 762 | 337 | UWB-ATCC published test sessions: real pairs plus planted errors |
+| `radar` | 675 | 287 | 20% of UWB-ATCC training sessions held out by hash: flight levels, headings, frequencies |
+| `*-noisy` | same | same | label-preserving speech-recognition noise (fillers, stutters, ICAO digits, numerals) |
+| `genuine` | 19 | 19 | real readback errors found in the corpus and reviewed by hand |
+| `ATCO2` | 149 | 70 | ATCO2 1-hour test set, hand-paired and reviewed: a blind second corpus |
+
+Pairs are real controller → pilot exchanges. Errors are planted with exact labels (wrong value,
+wrong callsign, digit transposition, echoed value without its keyword), so scoring is exact, with no
+LLM judge. Training, `radar` and `tower` sessions don't overlap. The sets are frozen and hashed.
+ATCO2's terms don't allow sharing derived data, so that set stays local and was answered on CPU
+by this adapter merged and quantised to Q8_0 (llama.cpp). On 9 test requests those answers were
+identical to the fp16 GPU answers.
+
+## Use
+
+The model was trained on one user turn: the instructions below, a blank line, then
+`Controller: …` and `Pilot: …`. Turn thinking off. `prompt.txt` in this repository holds the instructions exactly.
+
+```python
+import json, torch
+from huggingface_hub import hf_hub_download
+from peft import PeftModel
+from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
+
+repo = "ROHITCRAFTSYT/readback-guard-r2"
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-4B")
+# float16 on GPUs without bfloat16 (e.g. a T4); the reported numbers used float16.
+base = Qwen3_5ForConditionalGeneration.from_pretrained(
+    "Qwen/Qwen3.5-4B", dtype=torch.bfloat16, device_map="auto")
+model = PeftModel.from_pretrained(base, repo).eval()
+instructions = open(hf_hub_download(repo, "prompt.txt"), encoding="utf-8").read().strip()
+
+controller = "csa seven two charlie descend flight level one two zero"
+pilot = "descend flight level one four zero csa seven two charlie"
+messages = [{"role": "user", "content": f"{instructions}\n\nController: {controller}\nPilot: {pilot}"}]
+ids = tok.apply_chat_template(messages, add_generation_prompt=True, enable_thinking=False,
+                              return_tensors="pt", return_dict=True).to(model.device)
+out = model.generate(**ids, max_new_tokens=400, do_sample=False)
+print(json.loads(tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)))
+# {'verdict': 'mismatch', 'errors': [{'kind': 'flight_level', 'expected': '120', 'heard': '140'}],
+#  'action': 'Negative, flight level 120.'}
+# With the correct readback ("descend flight level one two zero ...") it returns
+# {'verdict': 'match', 'errors': [], 'action': ''}
+```
+
+Written for transformers 5.24.1, peft 0.22.0 and torch 2.15. The model needs about 9 GB of memory in 16-bit.
+
+Output schema:
+
+```json
+{"verdict": "match" | "mismatch" | "unclear",
+ "errors": [{"kind": "<element>", "expected": "<controller value>", "heard": "<pilot value>"}],
+ "action": "<what the controller should say, or empty>"}
+```
+
+`kind` is one of: flight_level, altitude, heading, speed, squawk, frequency, qnh, runway,
+cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
+
+## Training
+
+- **Data:** seed v2, 15,855 prompt/completion rows from 830 UWB-ATCC training sessions. It holds real
+  pairs with planted errors of every type, correct readbacks that leave something out (callsign or
+  airline name dropped, one element dropped, a frequency read back in part), labelled `match`,
+  and a noisy copy and a numeral copy of each. The labels are exact, so the seed was uploaded in raw mode.
+  Adaptive Data's rewriting would have regenerated the completions.
+- **AutoScientist:** 3 iterations, target win rate 0.7; best 0.671. The best iteration used LoRA r64, α128,
+  dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
+- **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
+  numeral copies. Its false alarms on the UWB sets were 5–7%, and radar-noisy recall was 86%. Seed v2 targets both gaps.
+
+## Limitations
+
+- Text in, text out: it needs a speech recogniser upstream, and its accuracy depends on that recogniser.
+- 8 of the 19 `genuine` errors come from training sessions. Those pairs themselves are excluded from
+  the seed, but the sessions aren't held out.
+- Most errors in the benchmark are planted. Only 19 (`genuine`) plus 1 in ATCO2 are real, so real-world
+  recall is less certain than the table suggests.
+- UWB-ATCC is Czech airspace in English. `tower` is dominated by one airport's runway 31/13.
+- An element the pilot leaves out is not checked. Pilots legitimately shorten readbacks, and
+  checking that needs a phraseology decision first.
+- Some remaining false alarms come from clipped reference transcripts, not the model.
+
+## Licence and provenance
+
+- **Adapter weights:** CC BY-NC-SA 4.0. They are trained on data derived from UWB-ATCC (University of
+  West Bohemia, CC BY-NC-SA 4.0), so they keep its non-commercial, share-alike terms.
+- **Base model:** Qwen/Qwen3.5-4B (Apache 2.0); not included here, so download it separately.
+- **Session-disjoint splits:** moonshine-ai, CC BY-NC-SA 4.0.
+- **ATCO2:** used only to evaluate; no ATCO2-derived text is included.
+- **Prior work:** the rule-based baseline and the error-planting tools come from Readback (same
+  author, October 2026). No Readback training data, models or test sets are reused.

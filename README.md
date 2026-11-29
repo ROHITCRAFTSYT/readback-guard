@@ -234,6 +234,13 @@ with llama.cpp's `llama-server` on `127.0.0.1`. Then run `guard-run --system cha
 --sets atco2,atco2-noisy` with `GUARD_BASE_URL` pointing at that server. Raise `GUARD_TIMEOUT`
 (seconds) for a slow CPU.
 
+## Release
+
+[`release/MODEL_CARD.md`](release/MODEL_CARD.md) is the model card for r2. `guard-release
+<adapter-dir> <out-dir>` stages the AutoScientist download for Hugging Face and Kaggle. It
+points the adapter at the public `Qwen/Qwen3.5-4B` base and adds the card, the exact prompt
+(`prompt.txt`, LF line endings), a sha256 manifest and the Kaggle metadata. It doesn't upload anything.
+
 ## Training seed for Adaption
 
 `data/seed/adaption-seed.jsonl`: 5,198 prompt/completion rows (2,599 examples plus a noisy
