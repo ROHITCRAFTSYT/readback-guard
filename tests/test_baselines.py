@@ -101,6 +101,24 @@ def test_chat_system_parses_retries_and_caches(chat_env, monkeypatch, tmp_path):
     assert len(calls) == 2
 
 
+def test_chat_system_timeout_comes_from_the_environment(chat_env, monkeypatch, tmp_path):
+    timeouts = []
+
+    def fake_post(url, json, headers, timeout):
+        timeouts.append(timeout)
+        content = '{"verdict": "match", "errors": [], "action": ""}'
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}}]},
+            request=httpx.Request("POST", url),
+        )  # fmt: skip
+
+    monkeypatch.setattr(baselines.httpx, "post", fake_post)
+    ChatSystem(tmp_path / "a", concurrency=1).predict([ex("a")])
+    monkeypatch.setenv("GUARD_TIMEOUT", "900")
+    ChatSystem(tmp_path / "b", concurrency=1).predict([ex("a")])
+    assert timeouts == [90.0, 900.0]
+
+
 def test_export_mode_collects_requests_and_imported_answers_are_served(chat_env, monkeypatch,
                                                                       tmp_path):  # fmt: skip
     def no_network(*args, **kwargs):

@@ -111,7 +111,9 @@ class ChatSystem:
     Configured from the environment: GUARD_BASE_URL (e.g. https://api.groq.com/openai/v1),
     GUARD_API_KEY and GUARD_MODEL. GUARD_EXTRA_BODY is optional JSON merged into each request,
     e.g. {"reasoning_effort": "low"} for reasoning models; GUARD_MAX_TOKENS overrides the
-    output budget. Responses are cached on disk by request hash, so re-scoring never pays twice.
+    output budget and GUARD_TIMEOUT the per-request timeout in seconds (default 90; raise it for
+    a slow local CPU server). Responses are cached on disk by request hash, so re-scoring never
+    pays twice.
     """
 
     def __init__(
@@ -132,6 +134,7 @@ class ChatSystem:
         self.cache_dir = cache_dir
         self.concurrency = concurrency
         self.max_tokens = max_tokens or int(os.environ.get("GUARD_MAX_TOKENS", "400"))
+        self.timeout = float(os.environ.get("GUARD_TIMEOUT", "90"))
         self.extra = json.loads(os.environ.get("GUARD_EXTRA_BODY") or "{}")
         if not isinstance(self.extra, dict):
             raise ValueError("GUARD_EXTRA_BODY must be a JSON object")
@@ -164,7 +167,10 @@ class ChatSystem:
             last = attempt == RETRIES
             try:
                 resp = httpx.post(
-                    f"{self.base_url}/chat/completions", json=body, headers=headers, timeout=90
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers=headers,
+                    timeout=self.timeout,
                 )
             except httpx.TransportError:
                 if last:
