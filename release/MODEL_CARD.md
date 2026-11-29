@@ -82,7 +82,7 @@ from huggingface_hub import hf_hub_download
 from peft import PeftModel
 from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
 
-repo = "ROHITCRAFTSYT/readback-guard-r2"
+repo = "rohitcraftsyt/readback-guard-r2"
 tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-4B")
 # float16 on GPUs without bfloat16 (e.g. a T4); the reported numbers used float16.
 base = Qwen3_5ForConditionalGeneration.from_pretrained(
