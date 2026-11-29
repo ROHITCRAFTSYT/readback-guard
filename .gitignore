@@ -14,3 +14,5 @@ data/blind/
 # Model responses (cache) and per-example predictions
 results/cache/
 results/predictions/
+# Built by `guard-errors` from the local predictions; regenerate it instead of committing.
+data/adapt/error-table.csv
