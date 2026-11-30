@@ -1,0 +1,33 @@
+{
+  "dataset_id": "9a27f07b-124a-4ca1-be65-589b0d77a26a",
+  "source": "data/adapt/sample-1000.jsonl (1,095 rows; 1,093 after Adaptive Data's deduplication)",
+  "settings": {
+    "deduplication": true,
+    "prompt_rephrase": false,
+    "reasoning_traces": false,
+    "hallucination_mitigation": false,
+    "blueprint": "readback_guard.adapt.BLUEPRINT",
+    "credits": 11
+  },
+  "adaption_quality": {
+    "grade_before": "B",
+    "grade_after": "B",
+    "score_before": 9.0,
+    "score_after": 8.9,
+    "completion_quality_before": 7.49,
+    "completion_quality_after": 8.69,
+    "completion_quality_gain_percent": 16.0,
+    "message_quality_before": 9.26,
+    "message_quality_after": 9.05,
+    "evaluated_rows": 100
+  },
+  "label_drift": {
+    "verdict_match_to_mismatch": 184,
+    "verdict_match_to_unclear": 35,
+    "verdict_mismatch_to_unclear": 1,
+    "errors_reformatted_only": 23,
+    "errors_value_changed": 142,
+    "action_wrong_value": 3,
+    "completions_wrapped_in_code_fences": 265
+  }
+}

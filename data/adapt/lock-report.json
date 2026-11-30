@@ -1,0 +1,128 @@
+{
+  "sent_rows": 1095,
+  "sent": 1093,
+  "returned": 1093,
+  "not_returned": 0,
+  "kept": 705,
+  "kept_rate": 0.645,
+  "reasons": {
+    "action_wrong_value": 3,
+    "errors_changed": 165,
+    "kept": 705,
+    "verdict_changed": 220
+  },
+  "by_stratum": {
+    "partial/drop_callsign/clean": {
+      "kept": 26,
+      "verdict_changed": 8
+    },
+    "partial/drop_callsign/noisy": {
+      "kept": 26,
+      "verdict_changed": 8
+    },
+    "partial/drop_callsign/numeral": {
+      "kept": 29,
+      "verdict_changed": 5
+    },
+    "partial/drop_designator/clean": {
+      "kept": 26,
+      "verdict_changed": 6
+    },
+    "partial/drop_designator/noisy": {
+      "kept": 21,
+      "verdict_changed": 11
+    },
+    "partial/drop_designator/numeral": {
+      "kept": 16,
+      "verdict_changed": 16
+    },
+    "partial/drop_element/clean": {
+      "kept": 13,
+      "verdict_changed": 7
+    },
+    "partial/drop_element/noisy": {
+      "kept": 16,
+      "verdict_changed": 3
+    },
+    "partial/drop_element/numeral": {
+      "kept": 13,
+      "verdict_changed": 7
+    },
+    "partial/partial_frequency/clean": {
+      "kept": 2,
+      "verdict_changed": 18
+    },
+    "partial/partial_frequency/noisy": {
+      "kept": 2,
+      "verdict_changed": 17
+    },
+    "partial/partial_frequency/numeral": {
+      "kept": 1,
+      "verdict_changed": 19
+    },
+    "planted/callsign/clean": {
+      "action_wrong_value": 1,
+      "errors_changed": 29,
+      "kept": 21
+    },
+    "planted/callsign/noisy": {
+      "errors_changed": 25,
+      "kept": 26
+    },
+    "planted/callsign/numeral": {
+      "errors_changed": 33,
+      "kept": 18
+    },
+    "planted/transposition/clean": {
+      "errors_changed": 10,
+      "kept": 32
+    },
+    "planted/transposition/noisy": {
+      "errors_changed": 5,
+      "kept": 37
+    },
+    "planted/transposition/numeral": {
+      "errors_changed": 11,
+      "kept": 31
+    },
+    "planted/unanchored/clean": {
+      "action_wrong_value": 1,
+      "errors_changed": 3,
+      "kept": 15,
+      "verdict_changed": 1
+    },
+    "planted/unanchored/noisy": {
+      "errors_changed": 6,
+      "kept": 14
+    },
+    "planted/unanchored/numeral": {
+      "errors_changed": 5,
+      "kept": 15
+    },
+    "planted/value/clean": {
+      "errors_changed": 16,
+      "kept": 44
+    },
+    "planted/value/noisy": {
+      "action_wrong_value": 1,
+      "errors_changed": 11,
+      "kept": 48
+    },
+    "planted/value/numeral": {
+      "errors_changed": 11,
+      "kept": 49
+    },
+    "real/pair/clean": {
+      "kept": 57,
+      "verdict_changed": 29
+    },
+    "real/pair/noisy": {
+      "kept": 59,
+      "verdict_changed": 27
+    },
+    "real/pair/numeral": {
+      "kept": 48,
+      "verdict_changed": 38
+    }
+  }
+}
