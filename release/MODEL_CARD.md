@@ -144,6 +144,11 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
   numeral copies. Its false alarms on the UWB sets were 5–7%, and radar-noisy recall was 86%. Seed v2 targets both gaps.
+- **Checked with Visualize** (after training, on the seed and on a per-example error table; no ATCO2):
+  - **False alarms:** r2 removes 610 of the base model's 639. The 29 left are mostly clipped or
+    partial transcripts.
+  - **Misses:** 12 of r2's 18 misses are unanchored errors, 10 of the 18 on runways.
+  - **Coverage:** the seed has no clearance errors (landing, take-off, line-up, hold-short, direct-to).
 
 ## Limitations
 
@@ -156,6 +161,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
 - An element the pilot leaves out is not checked. Pilots legitimately shorten readbacks, and
   checking that needs a phraseology decision first.
 - Some remaining false alarms come from clipped reference transcripts, not the model.
+- No clearance errors (landing, take-off, line-up, hold-short, direct-to) were in training. r2
+  caught all 8 in the benchmark, but that's too few to rely on.
 
 ## Licence and provenance
 

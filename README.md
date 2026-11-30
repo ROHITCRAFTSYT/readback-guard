@@ -327,16 +327,56 @@ Reproduce: `guard-adapt sample 1000 <file>`, upload the file to Adaption and run
 settings above, download the result as JSONL, then run
 `guard-adapt check <file> <download> <out-dir> --completion-col enhanced_completion`.
 
-### Error table for Visualize
+## Visualize: what the data and the errors show
 
-`guard-errors data/adapt/error-table.csv` writes one row per benchmark example in the UWB sets and
-`genuine`: the pair, the gold label and its error type, and each model's verdict and outcome
-(TP/FN/FP/TN) for the rules engine, the base model, r1 and r2. It accepts only those sets, so
-nothing ATCO2-derived can be exported. The table is regenerated from the local predictions and
-not committed.
+We used Adaption's Visualize on two datasets, after r2 was trained. It confirmed what changed
+from base to r2 and found what's left; it didn't drive the r1 → r2 change, which came from
+scoring r1. Both datasets are UWB-ATCC only, with nothing from ATCO2.
+
+- **Error table.** `guard-errors data/adapt/error-table.csv` writes one row per benchmark example in the
+  UWB sets and `genuine`: the pair, the gold label and its error type, and each model's verdict and
+  outcome (TP/FN/FP/TN) for the rules engine, the base model, r1 and r2. It accepts only those sets,
+  so nothing ATCO2-derived can be exported. It's regenerated from the local predictions, not
+  committed. It was uploaded as `readback-guard-error-table` (2,893 rows).
+- **Seed v2** (`readback-guard-seed-v2-raw`), as uploaded for AutoScientist.
+
+Every count Visualize reported was checked against our scorer and matched.
+
+**False alarms are a noise problem, and r2 removes 95% of them.** Across the 1,626 correct
+readbacks the base model raises 639 false alarms (39.3%); on the noisy copies it flags half of all
+correct readbacks. r2 raises 29 (1.8%), against 94 for r1 and 5 for the rules engine. Visualize read
+the 29 that are left: 16 share less than half their words with the instruction, nine readbacks are
+under 60% of its length, and seven examples fail in both their clean and noisy copies. They are
+mostly clipped or partial transcripts, as the Limitations note says.
+
+![False-alarm rate by set: rules, base, r1, r2](docs/visualize/false-alarms-by-set.png)
+
+**Misses: unanchored errors are the gap, mostly runways.** r2 misses 18 of 1,267 errors (1.4%), against
+72 for r1: 12 unanchored, 4 value and 2 transpositions, and no callsign or `genuine` errors. Ten of
+the 18 are runways and four are frequencies. Against r1 it catches 59 more errors (17 callsign,
+16 unanchored, 14 transposition, 12 value). The rules engine misses every unanchored error by
+design.
+
+![Miss rate by error type: rules, base, r1, r2](docs/visualize/misses-by-error-type.png)
+
+**Training data: balanced, but the clearances are missing.** Visualize sampled 5,000 rows of seed v2;
+the full counts are below.
+- **Balance:** match and mismatch are evenly split (7,968 / 7,887).
+- **Common kinds:** flight levels (3,207 errors) and callsigns (2,412) dominate.
+- **Rare kinds:** squawk (84) and QNH (138).
+- **Missing kinds:** there are **no clearance errors at all** (landing, take-off, line-up, hold-short,
+  direct-to).
+
+The benchmark has 8 such errors, all real (`genuine`) or unanchored. r2 catches all 8, but that's
+too few to rely on, so it's listed under Limitations and is the first thing to add to a seed v3.
+
+![Error kinds in seed v2](docs/visualize/seed-v2-coverage.png)
 
 ## Limitations
 
+- **No clearance errors in training:** seed v2 has none for landing, take-off, line-up, hold-short or
+  direct-to (found with Visualize). The benchmark has 8, and r2 catches all of them, but that's too
+  few to rely on.
 - `tower` is a single airport's tower (runway 31/13 dominates); `radar` covers flight levels,
   headings and frequencies. Report them separately.
 - `genuine` is small (19). 13 of its errors were found among pairs the rules engine
