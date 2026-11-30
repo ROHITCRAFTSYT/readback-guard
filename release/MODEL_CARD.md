@@ -131,7 +131,15 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   pairs with planted errors of every type, correct readbacks that leave something out (callsign or
   airline name dropped, one element dropped, a frequency read back in part), labelled `match`,
   and a noisy copy and a numeral copy of each. The labels are exact, so the seed was uploaded in raw mode.
-  Adaptive Data's rewriting would have regenerated the completions.
+- **Why not Adaptive Data's rewrite:** we measured it.
+  - **Setup:** a 1,095-row stratified sample of the seed, with prompt rephrasing off and a blueprint
+    asking for the labels to be copied.
+  - **Adaption's grade:** completion quality up 16%.
+  - **Labels:** 35.5% of the rows came back with a different label. 219 of 574 correct readbacks
+    were relabelled as errors, and 165 errors changed.
+  - **Kept:** a deterministic check kept 705 rows with exact labels and an ICAO-style reply. The
+    reply isn't scored, so they weren't used for training.
+  - **Details:** the "Adaptive Data on exact labels" section of the project README.
 - **AutoScientist:** 3 iterations, target win rate 0.7; best 0.671. The best iteration used LoRA r64, α128,
   dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no

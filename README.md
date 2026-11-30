@@ -273,6 +273,68 @@ numerals.
 `manifest.json` records the counts by type and the file hashes. `guard-build --check`
 rebuilds seed v2 along with everything else.
 
+## Adaptive Data on exact labels
+
+r1 and r2 were trained on the raw seed, without Adaptive Data. Every Adaptive Data run regenerates
+the completions, and here the completion *is* the label. To measure what that would have done, we
+ran Adaptive Data on a sample and checked every row it returned against the gold labels.
+
+**Setup.**
+- **Sample:** `guard-adapt sample 1000 data/adapt/sample-1000.jsonl`, a stratified sample of seed v2 with
+  every kind and copy at least 20 rows. That's 1,095 rows; Adaptive Data's deduplication dropped 2.
+- **Recipes:** deduplication on; prompt rephrasing and reasoning traces off.
+- **Blueprint** (`adapt.BLUEPRINT`): copy `verdict` and `errors` exactly, and rewrite only `action`,
+  which the scorer doesn't read, as the controller's ICAO reply.
+- **Cost:** 11 credits.
+
+**The check.** `guard-adapt check` keeps a returned row only if all of these hold:
+- the prompt is unchanged;
+- `verdict` and `errors` equal the gold label exactly;
+- `action` is empty for a match, and otherwise states the correct values (whole numbers, a frequency in
+  order, the callsign, a runway's side).
+
+Kept rows are re-rendered from the gold label plus the new action, so their labels are exact by construction.
+
+**Result.** Adaption's own evaluation rates completion quality up 16% (7.49 → 8.69; overall grade
+B → B). But 388 of the 1,093 rows (35.5%) came back with a different label:
+
+| rows | returned | kept | verdict changed | errors changed |
+|---|---:|---:|---:|---:|
+| correct readbacks, real pairs | 258 | 164 (64%) | 94 | – |
+| correct readbacks that leave something out | 316 | 191 (60%) | 125 | – |
+| … of which a frequency read back in part | 59 | 5 (8%) | 54 | – |
+| planted errors | 519 | 350 (67%) | 1 | 165 |
+| **all** | **1,093** | **705 (64.5%)** | **220** | **165** |
+
+- **Correct readbacks:** 219 of 574 (38%) were relabelled `mismatch` (184) or `unclear` (35). That's the
+  false-alarm failure r2 was trained out of, returned by a rewrite that looks like an improvement.
+- **Errors:** 23 of the 165 changed errors were only rewritten ("CSA956" as "CSA 956"). The rest
+  changed a value, such as "FRANCE1083" as "AFR1083", or "575" as "127.575". The check rejects
+  every one, because the scorer compares exact values.
+- **Format:** 265 completions came back inside a Markdown code fence.
+- **3 rows** kept the label but named a wrong value in the new `action`.
+
+The 705 kept rows (`data/adapt/locked.jsonl`) have exact labels and a controller-style reply. For example,
+"Negative, runway 31." became "CSA731, negative, runway 31". We didn't train on them: `action` isn't
+scored, so an r3 couldn't show a measurable gain for 159 more credits.
+
+**Conclusion.** On exact-label data, Adaptive Data has to be gated by a deterministic check.
+Without one, about a third of the rows would have taught the model the wrong answer. The full
+breakdown by kind and copy is in [`data/adapt/lock-report.json`](data/adapt/lock-report.json), and
+Adaption's grade and the drift counts are in [`data/adapt/adaption-evaluation.json`](data/adapt/adaption-evaluation.json).
+
+Reproduce: `guard-adapt sample 1000 <file>`, upload the file to Adaption and run it with the
+settings above, download the result as JSONL, then run
+`guard-adapt check <file> <download> <out-dir> --completion-col enhanced_completion`.
+
+### Error table for Visualize
+
+`guard-errors data/adapt/error-table.csv` writes one row per benchmark example in the UWB sets and
+`genuine`: the pair, the gold label and its error type, and each model's verdict and outcome
+(TP/FN/FP/TN) for the rules engine, the base model, r1 and r2. It accepts only those sets, so
+nothing ATCO2-derived can be exported. The table is regenerated from the local predictions and
+not committed.
+
 ## Limitations
 
 - `tower` is a single airport's tower (runway 31/13 dominates); `radar` covers flight levels,
