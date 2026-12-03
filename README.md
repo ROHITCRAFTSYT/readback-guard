@@ -327,6 +327,12 @@ Reproduce: `guard-adapt sample 1000 <file>`, upload the file to Adaption and run
 settings above, download the result as JSONL, then run
 `guard-adapt check <file> <download> <out-dir> --completion-col enhanced_completion`.
 
+To train on Adaptive Data output, run the whole seed through it and then
+`guard-adapt merge <download> --completion-col enhanced_completion`. It writes `data/seed-v3/`:
+every seed v2 row, with Adaptive Data's completion where the lock kept it and the gold
+completion everywhere else, so no kind of row is dropped. Prompts and labels stay identical to
+seed v2, and the manifest records the sha256s and how many rows of each kind were adapted.
+
 ## Visualize: what the data and the errors show
 
 We used Adaption's Visualize on two datasets, after r2 was trained. It confirmed what changed

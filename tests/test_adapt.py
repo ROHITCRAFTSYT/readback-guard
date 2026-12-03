@@ -180,3 +180,54 @@ def test_read_rows_reads_csv(tmp_path):
     path = tmp_path / "x.csv"
     path.write_bytes(b'prompt,completion\n"a, b","{}"\n')
     assert adapt.read_rows(path) == [{"prompt": "a, b", "completion": "{}"}]
+
+
+def seeded(*rows):
+    for r in rows:
+        r["stratum"] = adapt.stratum(r)
+    gold = {r["id"]: {"completion": Verdict.from_dict(r["label"]).render()} for r in rows}
+    return list(rows), gold
+
+
+def test_merge_uses_the_locked_action_and_falls_back_to_gold_for_every_other_row():
+    a, b, c, d = (row(x, label) for x, label in (("a", FL), ("b", FL), ("c", MATCH), ("d", FL)))
+    seed, gold = seeded(a, b, c, d)
+    export = [
+        out(a, adapted(FL, "CSA72C, negative, flight level one two zero.")),
+        out(b, adapted(MATCH, "")),  # verdict changed: b keeps its gold completion
+        out(c, adapted(MATCH, "")),
+    ]  # d was never returned: it keeps its gold completion too
+    rows, report = adapt.merge(seed, gold, export)
+
+    assert [r["id"] for r in rows] == ["a", "b", "c", "d"]
+    assert [r["prompt"] for r in rows] == [r["prompt"] for r in seed]
+    locked = Verdict(FL.verdict, FL.errors, "CSA72C, negative, flight level one two zero.")
+    assert rows[0]["completion"] == locked.render()
+    assert [r["completion"] for r in rows[1:]] == [gold[x]["completion"] for x in "bcd"]
+    # c was kept, but a match has no action to change, so its completion is the gold one anyway.
+    assert (report["rows"], report["adapted"], report["gold"]) == (4, 2, 2)
+    assert report["by_stratum"]["planted/pair/clean"] == {"rows": 4, "adapted": 2}
+    assert report["lock"]["reasons"] == {"kept": 2, "verdict_changed": 1}
+
+
+def test_merge_gives_twins_the_same_adapted_completion():
+    a, b = row("a", FL), row("b", FL)
+    b["prompt"] = a["prompt"]
+    seed, gold = seeded(a, b)
+    rows, report = adapt.merge(seed, gold, [out(a, adapted(FL, "negative, one two zero"))])
+    assert rows[0]["completion"] == rows[1]["completion"] != gold["a"]["completion"]
+    assert report["adapted"] == 2
+
+
+def test_merge_refuses_a_row_whose_label_would_change():
+    seed, gold = seeded(row("a", FL))
+    gold["a"]["completion"] = MATCH.render()  # a corrupt gold file must not pass silently
+    with pytest.raises(ValueError, match="label differs"):
+        adapt.merge(seed, gold, [])
+
+
+def test_merge_refuses_a_gold_file_that_does_not_cover_the_seed():
+    seed, gold = seeded(row("a", FL), row("b", FL))
+    del gold["b"]
+    with pytest.raises(ValueError, match="no gold completion"):
+        adapt.merge(seed, gold, [])

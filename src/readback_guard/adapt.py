@@ -9,6 +9,7 @@ so their labels are exact by construction.
 
   guard-adapt sample <n> <out.jsonl>      stratified sample of seed v2 to upload
   guard-adapt check <adapted> <out-dir>   lock the adapted rows and write a drift report
+  guard-adapt merge <adapted> [out-dir]   seed v3: seed v2 with every locked row's new action
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from readback_guard.score import digit_runs
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED_V2 = ROOT / "data" / "seed-v2"
+SEED_V3 = ROOT / "data" / "seed-v3"
+UPLOAD = "adaption-seed.jsonl"
 FLOOR = 20  # every stratum gets at least this many rows, so rare kinds are tested too
 
 # Given to the completion model as a system instruction (Adaption's `blueprint` control).
@@ -196,6 +199,51 @@ def check(
     return sorted(kept, key=lambda r: r["id"]), report
 
 
+def _same_label(gold: Verdict, completion: str) -> bool:
+    got = parse_output(completion)
+    return got is not None and got.verdict == gold.verdict and got.errors == gold.errors
+
+
+def merge(
+    seed: list[dict],
+    gold: dict[str, dict],
+    adapted: Iterable[dict],
+    prompt_col: str = "prompt",
+    completion_col: str = "completion",
+    original_prompt_col: str | None = None,
+) -> tuple[list[dict], dict]:
+    """Seed v3: every seed row, with Adaptive Data's action wherever the lock kept it.
+
+    `gold` maps each id to the row that was uploaded for r2. A row the lock rejected, or that
+    Adaptive Data didn't return, keeps that gold completion, so no kind of row is dropped. Twins
+    (seed rows that share a prompt) were one row to Adaptive Data and all get its completion.
+    Every output row is checked against its gold label before it is returned.
+    """
+    missing = [r["id"] for r in seed if r["id"] not in gold]
+    if missing:
+        raise ValueError(f"no gold completion for {len(missing)} rows, e.g. {missing[0]}")
+    kept, lock = check(seed, adapted, prompt_col, completion_col, original_prompt_col)
+    locked = {r["prompt"]: r["completion"] for r in kept}
+    rows, by_stratum = [], defaultdict(Counter)
+    for row in seed:
+        completion = locked.get(row["prompt"], gold[row["id"]]["completion"])
+        if not _same_label(Verdict.from_dict(row["label"]), completion):
+            raise ValueError(f"{row['id']}: label differs from seed v2")
+        rows.append({"completion": completion, "id": row["id"], "prompt": row["prompt"]})
+        by_stratum[row["stratum"]]["rows"] += 1
+        by_stratum[row["stratum"]]["adapted"] += row["prompt"] in locked
+    adapted_rows = sum(c["adapted"] for c in by_stratum.values())
+    report = {
+        "rows": len(rows),
+        "adapted": adapted_rows,
+        "gold": len(rows) - adapted_rows,
+        "adapted_rate": round(adapted_rows / len(rows), 4) if rows else 0.0,
+        "by_stratum": {k: dict(v) for k, v in sorted(by_stratum.items())},
+        "lock": lock,
+    }
+    return rows, report
+
+
 def write_jsonl(path: Path, rows: Iterable[dict]) -> None:
     """UTF-8 with LF endings on every OS, like the frozen seed files."""
     text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
@@ -205,7 +253,7 @@ def write_jsonl(path: Path, rows: Iterable[dict]) -> None:
 def load_seed() -> list[dict]:
     """Seed v2 training rows joined to the exact prompt and completion that were uploaded."""
     train = read_rows(SEED_V2 / "train.jsonl")
-    uploaded = {r["id"]: r for r in read_rows(SEED_V2 / "adaption-seed.jsonl")}
+    uploaded = {r["id"]: r for r in read_rows(SEED_V2 / UPLOAD)}
     return [
         {**row, "prompt": uploaded[row["id"]]["prompt"], "stratum": stratum(row)} for row in train
     ]
@@ -238,10 +286,45 @@ def check_main(args: argparse.Namespace) -> None:
     )
     args.out_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl(args.out_dir / "locked.jsonl", kept)
-    (args.out_dir / "lock-report.json").write_bytes(
-        (json.dumps(report, indent=2) + "\n").encode("utf-8")
-    )
+    write_json(args.out_dir / "lock-report.json", report)
     print(json.dumps({k: report[k] for k in report if k != "by_stratum"}, indent=2))
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.write_bytes((json.dumps(data, indent=2) + "\n").encode("utf-8"))
+
+
+def merge_main(args: argparse.Namespace) -> None:
+    gold = {r["id"]: r for r in read_rows(SEED_V2 / UPLOAD)}
+    rows, report = merge(
+        load_seed(),
+        gold,
+        read_rows(args.adapted),
+        args.prompt_col,
+        args.completion_col,
+        args.original_prompt_col,
+    )
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    write_jsonl(args.out_dir / UPLOAD, rows)
+    write_json(args.out_dir / "lock-report.json", report.pop("lock"))
+    manifest = {
+        "sha256": {
+            UPLOAD: _sha256(args.out_dir / UPLOAD),
+            "lock-report.json": _sha256(args.out_dir / "lock-report.json"),
+        },
+        "inputs_sha256": {
+            f"seed-v2/{UPLOAD}": _sha256(SEED_V2 / UPLOAD),
+            "seed-v2/train.jsonl": _sha256(SEED_V2 / "train.jsonl"),
+            f"adapted/{args.adapted.name}": _sha256(args.adapted),
+        },
+        **report,
+    }
+    write_json(args.out_dir / "manifest.json", manifest)
+    print(json.dumps({k: v for k, v in manifest.items() if k != "by_stratum"}, indent=2))
 
 
 def main() -> None:
@@ -259,6 +342,13 @@ def main() -> None:
     c.add_argument("--completion-col", default="completion")
     c.add_argument("--original-prompt-col", default=None)
     c.set_defaults(func=check_main)
+    m = sub.add_parser("merge", help="build seed v3 from a full-seed Adaptive Data export")
+    m.add_argument("adapted", type=Path, help="Adaptive Data export of seed v2 (.jsonl or .csv)")
+    m.add_argument("out_dir", type=Path, nargs="?", default=SEED_V3)
+    m.add_argument("--prompt-col", default="prompt")
+    m.add_argument("--completion-col", default="completion")
+    m.add_argument("--original-prompt-col", default=None)
+    m.set_defaults(func=merge_main)
     args = ap.parse_args()
     args.func(args)
 
