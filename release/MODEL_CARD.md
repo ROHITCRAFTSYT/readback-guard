@@ -29,6 +29,15 @@ iterations, for the Adaptive Intelligence Challenge (Adaption × HackCulture, 20
 > **Not for operational use.** This is a research model. It has not been certified or validated
 > for live air traffic control, and it must not be the only check on a real readback.
 
+## Links
+
+| | |
+|---|---|
+| Adapter | [Hugging Face](https://huggingface.co/rohitcraftsyt/readback-guard-r2) · [Kaggle](https://www.kaggle.com/models/rohitcraftsyt/readback-guard-r2) |
+| CPU version (GGUF, Q8_0) | [readback-guard-r2-gguf](https://huggingface.co/rohitcraftsyt/readback-guard-r2-gguf), the exact file behind the ATCO2 numbers |
+| Benchmark | [readback-guard-benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark): the UWB test sets, every stored prediction, the scores, the Adaptive Data measurement and the Visualize charts |
+| Rerun | [walkthrough notebook](https://www.kaggle.com/code/rohitcraftsyt/readback-guard-r2-walkthrough): loads this adapter on a T4 and checks its answers against the stored predictions |
+
 ## Results
 
 Recall is the share of wrong readbacks flagged. False alarms are the share of correct readbacks
@@ -139,7 +148,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
     were relabelled as errors, and 165 errors changed.
   - **Kept:** a deterministic check kept 705 rows with exact labels and an ICAO-style reply. The
     reply isn't scored, so they weren't used for training.
-  - **Details:** the "Adaptive Data on exact labels" section of the project README.
+  - **Details:** `adaption-evaluation.json` and `lock-report.json` in the
+    [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
 - **AutoScientist:** 3 iterations, target win rate 0.7; best 0.671. The best iteration used LoRA r64, α128,
   dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
