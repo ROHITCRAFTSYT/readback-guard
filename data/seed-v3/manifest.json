@@ -1,0 +1,125 @@
+{
+  "sha256": {
+    "adaption-seed.jsonl": "d8e1c284c38536fc024275498d581942616223eb8786067016db0c3b55c7681e",
+    "lock-report.json": "b08f0f058958918ea02c6a9d461e75334a01da915a78feefd78bfd586e8ca257"
+  },
+  "inputs_sha256": {
+    "seed-v2/adaption-seed.jsonl": "6094543b98e25c100cffddda83b612d02c8d96b9f243f87e69508597f3a8ee76",
+    "seed-v2/train.jsonl": "3753c3c15739d004854a7fb5b73f4eedde1799e988f7f50034a68e2a0bfb9eec",
+    "adapted/adapted.jsonl": "a67f93bd7f2683bb626c8bc27d1760b8d97801c1134a006fa742e28e63f1485a"
+  },
+  "rows": 15855,
+  "adapted": 10249,
+  "gold": 5606,
+  "adapted_rate": 0.6464,
+  "by_stratum": {
+    "partial/drop_callsign/clean": {
+      "rows": 545,
+      "adapted": 428
+    },
+    "partial/drop_callsign/noisy": {
+      "rows": 545,
+      "adapted": 421
+    },
+    "partial/drop_callsign/numeral": {
+      "rows": 545,
+      "adapted": 425
+    },
+    "partial/drop_designator/clean": {
+      "rows": 512,
+      "adapted": 414
+    },
+    "partial/drop_designator/noisy": {
+      "rows": 512,
+      "adapted": 342
+    },
+    "partial/drop_designator/numeral": {
+      "rows": 512,
+      "adapted": 268
+    },
+    "partial/drop_element/clean": {
+      "rows": 51,
+      "adapted": 37
+    },
+    "partial/drop_element/noisy": {
+      "rows": 51,
+      "adapted": 33
+    },
+    "partial/drop_element/numeral": {
+      "rows": 51,
+      "adapted": 38
+    },
+    "partial/partial_frequency/clean": {
+      "rows": 178,
+      "adapted": 13
+    },
+    "partial/partial_frequency/noisy": {
+      "rows": 178,
+      "adapted": 12
+    },
+    "partial/partial_frequency/numeral": {
+      "rows": 178,
+      "adapted": 10
+    },
+    "planted/callsign/clean": {
+      "rows": 804,
+      "adapted": 395
+    },
+    "planted/callsign/noisy": {
+      "rows": 804,
+      "adapted": 364
+    },
+    "planted/callsign/numeral": {
+      "rows": 804,
+      "adapted": 327
+    },
+    "planted/transposition/clean": {
+      "rows": 663,
+      "adapted": 513
+    },
+    "planted/transposition/noisy": {
+      "rows": 663,
+      "adapted": 515
+    },
+    "planted/transposition/numeral": {
+      "rows": 663,
+      "adapted": 527
+    },
+    "planted/unanchored/clean": {
+      "rows": 216,
+      "adapted": 160
+    },
+    "planted/unanchored/noisy": {
+      "rows": 216,
+      "adapted": 152
+    },
+    "planted/unanchored/numeral": {
+      "rows": 216,
+      "adapted": 160
+    },
+    "planted/value/clean": {
+      "rows": 946,
+      "adapted": 719
+    },
+    "planted/value/noisy": {
+      "rows": 946,
+      "adapted": 710
+    },
+    "planted/value/numeral": {
+      "rows": 946,
+      "adapted": 713
+    },
+    "real/pair/clean": {
+      "rows": 1370,
+      "adapted": 874
+    },
+    "real/pair/noisy": {
+      "rows": 1370,
+      "adapted": 824
+    },
+    "real/pair/numeral": {
+      "rows": 1370,
+      "adapted": 855
+    }
+  }
+}

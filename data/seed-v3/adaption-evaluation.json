@@ -1,0 +1,26 @@
+{
+  "adapt_input_dataset_id": "6faf2269-5c93-45c8-9a53-8570c0ac0c66",
+  "adapt_output_dataset_id": "836f38a0-677a-427b-bb04-a735e88e25fd",
+  "seed_v3_raw_dataset_id": "55c1f4e5-cc9a-42cf-bbf4-e27d274202fd",
+  "source": "data/seed-v2/adaption-seed.jsonl (15,855 rows; 15,665 after Adaptive Data's deduplication)",
+  "settings": {
+    "deduplication": true,
+    "prompt_rephrase": false,
+    "reasoning_traces": false,
+    "checklist_verification": false,
+    "hallucination_mitigation": false,
+    "blueprint": "readback_guard.adapt.BLUEPRINT",
+    "credits_estimated": 159
+  },
+  "adaption_quality": {
+    "grade_before": "B",
+    "grade_after": "B",
+    "score_before": 8.0,
+    "score_after": 8.6,
+    "improvement_percent": 7.5,
+    "completion_quality_gain_percent": 3.4,
+    "message_quality_gain_percent": -1.8,
+    "evaluated_rows": 100
+  },
+  "merge": "guard-adapt merge <download> --completion-col enhanced_completion; see manifest.json and lock-report.json"
+}
