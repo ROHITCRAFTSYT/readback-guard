@@ -62,6 +62,8 @@ is 97–98.5% on all but `genuine` (84%). It returned invalid JSON on 0% of requ
 - On **ATCO2** (7 other airports and other transcribers, never trained on), it flags 1 of 79
   correct readbacks on each set. That is the only model here below the rules engine's 3.8%. On the clean set it
   misses one more error than r1 (67/70 against 68/70, a callsign).
+- r3, trained on an Adaptive Data version of the same seed, scored worse than r2 on every set; see
+  Training.
 
 ### The benchmark
 
@@ -147,7 +149,7 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   - **Labels:** 35.5% of the rows came back with a different label. 219 of 574 correct readbacks
     were relabelled as errors, and 165 errors changed.
   - **Kept:** a deterministic check kept 705 rows with exact labels and an ICAO-style reply. The
-    reply isn't scored, so they weren't used for training.
+    reply isn't scored, so r2 wasn't trained on them. r3 (below) tested that on the full seed.
   - **Details:** `adaption-evaluation.json` and `lock-report.json` in the
     [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
 - **AutoScientist:** 3 iterations, target win rate 0.7; best 0.671. The best iteration used LoRA r64, α128,
@@ -155,18 +157,21 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
   numeral copies. Its false alarms on the UWB sets were 5–7%, and radar-noisy recall was 86%. Seed v2 targets both gaps.
 - **r3: Adaptive Data on the full seed, with a label lock. It lost to r2.**
-  - **Data:** all 15,855 rows of seed v2 went through Adaptive Data (Adaption's score 8.0 → 8.6). A
-    rewritten reply was kept only if its verdict and errors matched the gold label exactly (10,132 of the
-    15,665 rows returned). Every other row kept the seed v2 reply, so the labels are identical to seed v2.
-    In 5,239 rows the reply text changed.
+  - **Data:** all 15,855 rows of seed v2 went through Adaptive Data (Adaption's score 8.0 → 8.6).
+    It changed 35.2% of the labels, about the same as on the sample. A rewritten reply was kept only if its verdict
+    and errors matched the gold label exactly (10,132 of the 15,665 rows returned); every other row
+    kept the seed v2 reply. So r3's labels are identical to r2's. The only difference is the `action`
+    text in 5,239 error rows: a longer, ICAO-style reply (47 characters on average, against 34).
   - **Training:** AutoScientist with the same settings; best win rate 0.673 (r2: 0.671). The best iteration
     used LoRA r32, α64, 4 epochs; its final training loss was 0.04 (r2: 0.0001).
   - **Result (r2 → r3):** false alarms on the UWB sets 1.4–2.3% → 4.2–7.5%; radar-noisy recall
     97.2% → 88.9%; genuine errors 19/19 → 17/19; unanchored errors 154/166 → 140/166; ATCO2 false
     alarms 1/79 → 4/79. Recall fell for every error type. JSON stayed 100% valid.
   - **Why r2 stays:** r3 failed every gate check against r2. A higher win rate didn't mean a better
-    checker here: the rewritten replies didn't change a single label, and r3 still got worse on the
-    labels the benchmark scores.
+    checker: the labels were the same, yet r3 got the verdicts wrong more often. The longer replies
+    and AutoScientist's different configuration both changed, and one run can't separate the two.
+  - **Details:** `seed-v3-*.json`, `results-r3*.json` and `pred-r3-*` in the
+    [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
 - **Checked with Visualize** (after training, on the seed and on a per-example error table; no ATCO2):
   - **False alarms:** r2 removes 610 of the base model's 639. The 29 left are mostly clipped or
     partial transcripts.
