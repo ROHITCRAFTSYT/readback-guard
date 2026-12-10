@@ -1,0 +1,75 @@
+{
+  "system": "Readback-Guard r3 (seed v3), Q8 llama.cpp CPU",
+  "run_at": "2026-12-10T12:09:00Z",
+  "limit": 0,
+  "sets": {
+    "atco2": {
+      "n": 149,
+      "n_mismatch": 70,
+      "n_match": 79,
+      "recall": 0.9428571428571428,
+      "false_alarm_rate": 0.05063291139240506,
+      "precision": 0.9428571428571428,
+      "f1": 0.9428571428571428,
+      "localization": 0.8484848484848485,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          3,
+          3
+        ],
+        "callsign": [
+          17,
+          20
+        ],
+        "flight_level": [
+          5,
+          5
+        ],
+        "frequency": [
+          3,
+          3
+        ],
+        "heading": [
+          1,
+          2
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          35,
+          35
+        ],
+        "squawk": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          16,
+          19
+        ],
+        "genuine": [
+          1,
+          1
+        ],
+        "transposition": [
+          12,
+          12
+        ],
+        "unanchored": [
+          9,
+          10
+        ],
+        "value": [
+          28,
+          28
+        ]
+      }
+    }
+  }
+}

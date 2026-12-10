@@ -154,6 +154,19 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
   numeral copies. Its false alarms on the UWB sets were 5–7%, and radar-noisy recall was 86%. Seed v2 targets both gaps.
+- **r3: Adaptive Data on the full seed, with a label lock. It lost to r2.**
+  - **Data:** all 15,855 rows of seed v2 went through Adaptive Data (Adaption's score 8.0 → 8.6). A
+    rewritten reply was kept only if its verdict and errors matched the gold label exactly (10,132 of the
+    15,665 rows returned). Every other row kept the seed v2 reply, so the labels are identical to seed v2.
+    In 5,239 rows the reply text changed.
+  - **Training:** AutoScientist with the same settings; best win rate 0.673 (r2: 0.671). The best iteration
+    used LoRA r32, α64, 4 epochs; its final training loss was 0.04 (r2: 0.0001).
+  - **Result (r2 → r3):** false alarms on the UWB sets 1.4–2.3% → 4.2–7.5%; radar-noisy recall
+    97.2% → 88.9%; genuine errors 19/19 → 17/19; unanchored errors 154/166 → 140/166; ATCO2 false
+    alarms 1/79 → 4/79. Recall fell for every error type. JSON stayed 100% valid.
+  - **Why r2 stays:** r3 failed every gate check against r2. A higher win rate didn't mean a better
+    checker here: the rewritten replies didn't change a single label, and r3 still got worse on the
+    labels the benchmark scores.
 - **Checked with Visualize** (after training, on the seed and on a per-example error table; no ATCO2):
   - **False alarms:** r2 removes 610 of the base model's 639. The 29 left are mostly clipped or
     partial transcripts.
