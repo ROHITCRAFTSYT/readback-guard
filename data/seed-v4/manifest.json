@@ -1,0 +1,25 @@
+{
+  "seed": 7,
+  "invent_validation": {
+    "kept_mismatch": 550,
+    "kept_match": 579,
+    "underivable": 228,
+    "disagree": 230,
+    "duplicate": 13
+  },
+  "invent_kept_clean": 1129,
+  "invent_rows_with_copies": 3387,
+  "base": "seed-v3",
+  "base_rows": 15855,
+  "seed_v4_rows": 19242,
+  "kept_by_kind": {
+    "callsign": 12,
+    "cleared_for_takeoff": 102,
+    "cleared_to_land": 21,
+    "direct_to": 120,
+    "hold_short": 213,
+    "line_up": 82,
+    "match": 579
+  },
+  "sha256": "ffc378b424eb90dd562776c153f8a794acb125b245970b98215a3bfa18107a05"
+}

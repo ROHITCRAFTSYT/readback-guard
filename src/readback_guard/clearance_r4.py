@@ -555,8 +555,8 @@ def invent_examples(rows: Iterable[tuple[str, str, str]], designators: set[str])
     return out, dict(stats)
 
 
-def build_seed_v4(root, csv_paths: list, seed: int) -> dict:
-    """Seed v4 = seed v2's Adaption upload + validated Invent clearance rows (clean, noisy and
+def build_seed_v4(root, csv_paths: list, seed: int, base: str = "seed-v3") -> dict:
+    """Seed v4 = seed v3 (seed v2 through Adaptive Data, label-locked) + validated Invent clearance rows (clean, noisy and
     numerals copies). Written to data/seed-v4/ with a manifest."""
     import csv
     import hashlib
@@ -583,7 +583,7 @@ def build_seed_v4(root, csv_paths: list, seed: int) -> dict:
             bench.add((r["instruction"], r["readback"]))
     examples = [e for e in examples if (e.instruction, e.readback) not in bench]
     copies = [c for e in examples for c in (e, noisy_copy(e, seed), numerals_copy(e, seed))]
-    v2 = (root / "data" / "seed-v2" / "adaption-seed.jsonl").read_text(encoding="utf-8")
+    v2 = (root / "data" / base / "adaption-seed.jsonl").read_text(encoding="utf-8")
     new = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in adaption_rows(copies))
     out = root / "data" / "seed-v4"
     out.mkdir(parents=True, exist_ok=True)
@@ -601,7 +601,8 @@ def build_seed_v4(root, csv_paths: list, seed: int) -> dict:
         "invent_validation": stats,
         "invent_kept_clean": len(examples),
         "invent_rows_with_copies": len(copies),
-        "seed_v2_rows": v2.count("\n"),
+        "base": base,
+        "base_rows": v2.count("\n"),
         "seed_v4_rows": text.count("\n"),
         "kept_by_kind": dict(sorted(kinds.items())),
         "sha256": hashlib.sha256(text.encode()).hexdigest(),
