@@ -59,9 +59,12 @@ is 97–98.5% on all but `genuine` (84%). It returned invalid JSON on 0% of requ
   has no correct readbacks), and recall rises on every set.
 - It catches 154 of 166 `unanchored` errors (93%): an echoed value without its keyword, which the
   rules engine misses entirely.
-- On **ATCO2** (7 other airports and other transcribers, never trained on), it flags 1 of 79
+- On **ATCO2** (7 airports and other transcribers, never trained on), it flags 1 of 79
   correct readbacks on each set. That is the only model here below the rules engine's 3.8%. On the clean set it
   misses one more error than r1 (67/70 against 68/70, a callsign).
+- 46 of ATCO2's 149 pairs are from Prague, like UWB-ATCC. On the 103 pairs from the other 6 airports,
+  r2 catches 46 of 48 errors (45 with noise) and flags 1 of 55 correct readbacks; the rules engine
+  catches 34 of 48.
 - r3, trained on an Adaptive Data version of the same seed, scored worse than r2 on every set; see
   Training.
 
@@ -181,8 +184,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
 ## Limitations
 
 - Text in, text out: it needs a speech recogniser upstream, and its accuracy depends on that recogniser.
-- 8 of the 19 `genuine` errors come from training sessions. Those pairs themselves are excluded from
-  the seed, but the sessions aren't held out.
+- 8 of the 19 `genuine` errors come from UWB-ATCC training sessions, 3 of which are in the seed.
+  Those pairs themselves are excluded from the seed, but the sessions aren't held out.
 - Most errors in the benchmark are planted. Only 19 (`genuine`) plus 1 in ATCO2 are real, so real-world
   recall is less certain than the table suggests.
 - UWB-ATCC is Czech airspace in English. `tower` is dominated by one airport's runway 31/13.
@@ -190,7 +193,13 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   checking that needs a phraseology decision first.
 - Some remaining false alarms come from clipped reference transcripts, not the model.
 - No clearance errors (landing, take-off, line-up, hold-short, direct-to) were in training. r2
-  caught all 8 in the benchmark, but that's too few to rely on.
+  caught all 7 in the benchmark (6 in `genuine`, 1 in `tower` and its noisy copy), but that's too
+  few to rely on.
+- An audit after release found 5 of the 643 benchmark error labels with the wrong element: 3 name
+  the wrong kind (a ground frequency as `hold_short`, a runway as `frequency`, a callsign as
+  `frequency`), and 2 merge a flight level with the climb rate after it into one value (24 rows in
+  the seed do the same). Every verdict is right, so recall and false alarms don't change. The sets
+  stay frozen; correcting the 5 would raise r2's localisation by at most 0.4 points.
 
 ## Licence and provenance
 

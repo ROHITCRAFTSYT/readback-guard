@@ -102,7 +102,7 @@ Bratislava, Zurich, Bern, Sion, Sydney), transcribed by a different team.
 | Rules engine (Readback, Oct 2026): recall | 85.8% | 74.9% | 85.8% | 70.7% |
 | Rules engine: false alarms | 0.2% | 0.5% | 0.2% | 0.3% |
 
-On `genuine` the rules engine catches 13 of 19 real errors (68.4%). On the ATCO2 blind set (other airports, other transcribers) recall is 78.6% and false alarms rise to 3.8%, against 0.2–0.5% on UWB. It catches **none** of
+On `genuine` the rules engine catches 13 of 19 real errors (68.4%). On the ATCO2 blind set (7 airports, other transcribers) recall is 78.6% and false alarms rise to 3.8%, against 0.2–0.5% on UWB. It catches **none** of
 the 83 `unanchored` errors and loses flight-level recall under noise. That's the headroom a trained model has to win. Full table, including
 F1, localisation and per-set details: [`results/RESULTS.md`](results/RESULTS.md).
 
@@ -193,11 +193,15 @@ answers were identical to the Kaggle fp16 answers.
 | Readback-Guard r1 | 97.1 / 7.6 | 94.3 / 6.3 |
 | **Readback-Guard r2** | **95.7 / 1.3** | **94.3 / 1.3** |
 
-On airports and transcribers it never saw, r2 raises one false alarm in 79 correct readbacks
+On a corpus and transcribers it never saw, r2 raises one false alarm in 79 correct readbacks
 on each set (r1 raises 6 and 5, the base model 15 and 34). Its F1 is 97.1% and 96.4% (r1: 94.4%,
 93.6%), and localisation is 97–98.5% (r1: 87–94%). On the clean set r2 misses one more error than
 r1 (67/70 against 68/70: a callsign). On the noisy set both catch 66/70. r2 is the
 first model here whose false alarms on ATCO2 are below the rules engine's 3.8%.
+
+46 of the 149 pairs are from Prague, like UWB-ATCC. On the 103 pairs from the other 6 airports, r2
+catches 46 of 48 errors (45 with noise) and flags 1 of 55 correct readbacks; r1 catches 47 and
+flags 4, and the rules engine catches 34 and flags 1.
 
 ## Reproduce
 
@@ -315,8 +319,8 @@ B → B). But 388 of the 1,093 rows (35.5%) came back with a different label:
 - **3 rows** kept the label but named a wrong value in the new `action`.
 
 The 705 kept rows (`data/adapt/locked.jsonl`) have exact labels and a controller-style reply. For example,
-"Negative, runway 31." became "CSA731, negative, runway 31". We didn't train on them: `action` isn't
-scored, so an r3 couldn't show a measurable gain for 159 more credits.
+"Negative, runway 31." became "CSA731, negative, runway 31". r2 wasn't trained on them: `action` isn't
+scored. r3 then tested them on the full seed (below).
 
 **Conclusion.** On exact-label data, Adaptive Data has to be gated by a deterministic check.
 Without one, about a third of the rows would have taught the model the wrong answer. The full
@@ -332,6 +336,23 @@ To train on Adaptive Data output, run the whole seed through it and then
 every seed v2 row, with Adaptive Data's completion where the lock kept it and the gold
 completion everywhere else, so no kind of row is dropped. Prompts and labels stay identical to
 seed v2, and the manifest records the sha256s and how many rows of each kind were adapted.
+
+**r3: the full seed, label-locked. It lost to r2.** All 15,855 rows went through Adaptive Data
+(Adaption's score 8.0 → 8.6). It changed 35.2% of the labels, about the same as on the sample. The
+lock kept 10,132 of the 15,665 rows returned, so r3's labels are identical to r2's; the only
+difference is a longer, ICAO-style `action` in 5,239 error rows (47 characters on average, against
+34). AutoScientist with the same settings reached a win rate of 0.673 (r2: 0.671), with LoRA
+r32/α64 and 4 epochs.
+
+| r2 → r3 | tower | radar | tower-noisy | radar-noisy | genuine | ATCO2 |
+|---|---|---|---|---|---|---|
+| recall (%) | 99.7 → 98.5 | 99.0 → 95.8 | 98.2 → 93.2 | 97.2 → 88.9 | 100 → 89.5 | 95.7 → 94.3 |
+| false alarms (%) | 1.4 → 4.2 | 1.8 → 7.2 | 1.6 → 4.2 | 2.3 → 7.5 | – | 1.3 → 5.1 |
+
+Recall fell for every error type and unanchored errors dropped from 154 to 140 of 166; JSON stayed
+100% valid. A higher win rate didn't mean a better checker, so r2 stays. The longer replies and
+AutoScientist's different configuration both changed, and one run can't separate the two. Results:
+[`results/RESULTS.md`](results/RESULTS.md); the seed: `data/seed-v3/`.
 
 ## Visualize: what the data and the errors show
 
@@ -373,8 +394,8 @@ the full counts are below.
 - **Missing kinds:** there are **no clearance errors at all** (landing, take-off, line-up, hold-short,
   direct-to).
 
-The benchmark has 8 such errors, all real (`genuine`) or unanchored. r2 catches all 8, but that's
-too few to rely on, so it's listed under Limitations and is the first thing to add to a seed v3.
+The benchmark has 7 such errors: 6 real (`genuine`) and 1 planted unanchored error in `tower` (and its
+noisy copy). r2 catches all of them, but that's too few to rely on, so it's listed under Limitations and is the first thing to add to the next seed.
 
 ![Error kinds in seed v2](docs/visualize/seed-v2-coverage.png)
 
