@@ -1,0 +1,21 @@
+{
+  "seed": 7,
+  "built_from": [
+    "tower",
+    "radar"
+  ],
+  "sha256": {
+    "clearance": "0f962b812df84bdfa94631ee20607dde9a54a4dadd2afdae486e62af4616f861",
+    "clearance-noisy": "c79bab4958cd988fa2f7e72cce5e6eaf7c7f5c1ba8e80d8d8e6859a891216c6e"
+  },
+  "counts": {
+    "clearance": {
+      "examples": 471,
+      "mismatch": 260
+    },
+    "clearance-noisy": {
+      "examples": 471,
+      "mismatch": 260
+    }
+  }
+}

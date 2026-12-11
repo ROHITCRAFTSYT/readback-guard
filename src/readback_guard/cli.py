@@ -406,6 +406,8 @@ def load_set(name: str) -> list[Example]:
         folder = BLIND_DIR
     elif name.startswith("dev"):
         folder = SEED_V2_DIR
+    elif name.startswith("clearance"):
+        folder = ROOT / "data" / "bench-r4"  # R4's clearance-error set; the v1 bench is frozen
     else:
         folder = ROOT / "data" / "bench"
     path = folder / f"{name}.jsonl"
