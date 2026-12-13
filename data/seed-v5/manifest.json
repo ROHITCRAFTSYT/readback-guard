@@ -1,0 +1,17 @@
+{
+  "seed": 7,
+  "base": "seed-v4",
+  "base_rows": 19242,
+  "real_pairs": 1370,
+  "r5_clean": 590,
+  "r5_rows_with_copies": 1770,
+  "r5_by_kind": {
+    "callsign": 96,
+    "flight_level": 4,
+    "frequency": 161,
+    "heading": 2,
+    "match": 327
+  },
+  "seed_v5_rows": 21012,
+  "sha256": "4d7737ae296f399e10deba7f7aac104bea29496444db3337ed46e8c3b3b945e1"
+}
