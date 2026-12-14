@@ -252,8 +252,9 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
     wrong clearance, runway or holding point, plus a noisy copy. r2 catches 53.5% of them.
   - **Data (seed v4):** seed v3 plus 1,129 clearance exchanges from Adaptive Data's Invent a Dataset.
     A deterministic check re-derived each label from the text. A row was kept only if that label agreed with
-    Invent's: 1,050 of 1,500 in the main run. Most of the rejects were Invent marking correctly shortened
-    callsigns or "lining up" as errors. Each kept row got a noisy and a numeral copy, 19,242 rows in all.
+    Invent's: 1,050 of 1,500 in the main run. Of the 450 rejects, 230 disagreed with Invent's label, mostly
+    because Invent marked correctly shortened callsigns or "lining up" as errors; 220 couldn't be labelled
+    with certainty. Each kept row got a noisy and a numeral copy, 19,242 rows in all.
   - **Training:** AutoScientist, Tiny defaults, up to 5 iterations. R4's best win rate was 0.721
     (LoRA r32, lr 3e-5). R4-div, the same plus 2,000 general diversity rows, reached 0.704.
     r2's recipe pinned on seed v4 reached 0.656.
