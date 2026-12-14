@@ -69,8 +69,13 @@ def test_no_clearance_in_instruction_is_out_of_scope():
                         "descend one two zero csa nine five six", DESIGNATORS) is None  # fmt: skip
 
 
-@pytest.mark.parametrize("rb", ["line up and wait runway one three csa nine five six",
-                                "cleared for takeoff runway one three csa nine five six"])
+@pytest.mark.parametrize(
+    "rb",
+    [
+        "line up and wait runway one three csa nine five six",
+        "cleared for takeoff runway one three csa nine five six",
+    ],
+)
 def test_planted_swap_is_derived_back(rb):
     ins = LINE_UP if rb.startswith("line") else TAKEOFF
     mutated, m = plant_swap(ins, rb, DESIGNATORS)

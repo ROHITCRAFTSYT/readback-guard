@@ -51,9 +51,32 @@ def _find(toks: list[str], *words: str) -> int:
 
 SKIP = ("of", "to", "runway", "taxiway", "waypoint", "point", "holding")
 KEYWORDS = {
-    "runway", "cleared", "clear", "line", "lining", "hold", "holding", "proceed", "direct",
-    "taxi", "cross", "crossing", "continue", "wind", "contact", "descend", "climb", "turn",
-    "after", "behind", "via", "and", "request", "roger", "wilco", "affirm",
+    "runway",
+    "cleared",
+    "clear",
+    "line",
+    "lining",
+    "hold",
+    "holding",
+    "proceed",
+    "direct",
+    "taxi",
+    "cross",
+    "crossing",
+    "continue",
+    "wind",
+    "contact",
+    "descend",
+    "climb",
+    "turn",
+    "after",
+    "behind",
+    "via",
+    "and",
+    "request",
+    "roger",
+    "wilco",
+    "affirm",
 }
 UNCERTAIN = "uncertain"
 
@@ -82,7 +105,7 @@ def _target(toks: list[str], start: int, names: bool = True) -> str:
 
 
 def _surface(toks: list[str], start: int) -> str:
-    """"taxiway" or "runway" when that word introduces the point at toks[start:]."""
+    """ "taxiway" or "runway" when that word introduces the point at toks[start:]."""
     for t in toks[start : start + 3]:
         if t in ("taxiway", "runway"):
             return t
@@ -246,19 +269,25 @@ def _runway_kind(ins_types: set[str]) -> str:
     return "runway"
 
 
-def _value_errors(ins_text: str, rb_text: str, ins_types: set[str], rb_types: set[str],
-                  designators: set[str]) -> list[Mismatch] | None:  # fmt: skip
+def _value_errors(
+    ins_text: str, rb_text: str, ins_types: set[str], rb_types: set[str], designators: set[str]
+) -> list[Mismatch] | None:
     """Wrong runway, holding point, waypoint or callsign. None when uncertain."""
     errors: list[Mismatch] = []
     ins_p, rb_p = _parse(ins_text, designators), _parse(rb_text, designators)
     rules_callsign = False
     for f in compare(ins_p, rb_p):
-        if f.severity != "error" or f.kind == "direct_to" or f.kind in RUNWAY_CLEARANCES | {"runway"}:
+        if (
+            f.severity != "error"
+            or f.kind == "direct_to"
+            or f.kind in RUNWAY_CLEARANCES | {"runway"}
+        ):
             continue  # runways and points are checked below, with sides and spelled points
         if f.kind == "callsign":
             rules_callsign = True
-            errors.append(Mismatch("callsign", _compact(f.expected.split()),
-                                   _compact(f.heard.split())))  # fmt: skip
+            errors.append(
+                Mismatch("callsign", _compact(f.expected.split()), _compact(f.heard.split()))
+            )
         else:
             errors.append(Mismatch(f.kind, f.expected.upper(), f.heard.upper()))
     ins_t, rb_t = canonical(ins_text), canonical(rb_text)
@@ -330,8 +359,12 @@ def _replace(toks: list[str], start: int, n: int, new: list[str]) -> list[str]:
 
 
 def _takeoff_span(toks: list[str]) -> tuple[int, int] | None:
-    for words in (("cleared", "for", "takeoff"), ("clear", "for", "takeoff"),
-                  ("cleared", "takeoff"), ("clear", "takeoff")):  # fmt: skip
+    for words in (
+        ("cleared", "for", "takeoff"),
+        ("clear", "for", "takeoff"),
+        ("cleared", "takeoff"),
+        ("clear", "takeoff"),
+    ):
         i = _find(toks, *words)
         if i >= 0:
             return i, len(words)
@@ -452,26 +485,43 @@ def clearance_examples(
             continue  # the check itself must call the real readback correct
         stem = f"{split}-{ex.id.removesuffix('-real')}"
         meta = {**ex.meta, "from_set": ex.split}
-        out.append(Example(f"{stem}-real", split, ex.instruction, ex.readback, ex.label,
-                           {**meta, "source": "real"}))  # fmt: skip
-        rng = random.Random(f"{seed}:clearance:{ex.id}")
-        planters = (
-            ("swap", lambda: plant_swap(ex.instruction, ex.readback, designators)),
-            ("runway", lambda: plant_runway(ex.instruction, ex.readback, designators, rng)),
-            ("point", lambda: plant_point(ex.instruction, ex.readback, designators, rng)),
+        out.append(
+            Example(
+                f"{stem}-real",
+                split,
+                ex.instruction,
+                ex.readback,
+                ex.label,
+                {**meta, "source": "real"},
+            )
         )
-        for how, fn in planters:
-            got = fn()
+        rng = random.Random(f"{seed}:clearance:{ex.id}")
+        # Called in this order so the rng draws (and the frozen set) stay the same.
+        planted = (
+            ("swap", plant_swap(ex.instruction, ex.readback, designators)),
+            ("runway", plant_runway(ex.instruction, ex.readback, designators, rng)),
+            ("point", plant_point(ex.instruction, ex.readback, designators, rng)),
+        )
+        for how, got in planted:
             if got is None:
                 continue
             mutated, m = got
             derived = derive_label(ex.instruction, mutated, designators)
             if derived is None or not same_label(derived, Verdict("mismatch", (m,))):
                 continue
-            label = Verdict("mismatch", (m,),
-                            action_for(m, _instructed_runway(ex.instruction, designators)))  # fmt: skip
-            out.append(Example(f"{stem}-{how}", split, ex.instruction, mutated, label,
-                               {**meta, "source": "planted", "error_type": f"clearance_{how}"}))  # fmt: skip
+            label = Verdict(
+                "mismatch", (m,), action_for(m, _instructed_runway(ex.instruction, designators))
+            )
+            out.append(
+                Example(
+                    f"{stem}-{how}",
+                    split,
+                    ex.instruction,
+                    mutated,
+                    label,
+                    {**meta, "source": "planted", "error_type": f"clearance_{how}"},
+                )
+            )
     return out
 
 
@@ -480,6 +530,7 @@ def with_noise(examples: list[Example], seed: int) -> list[Example]:
 
 
 # ---------------------------------------------------------------- frozen test set
+
 
 def build_bench(root, seed: int) -> dict:
     """Write data/bench-r4/clearance(.jsonl, -noisy.jsonl) and a manifest; return the manifest."""
@@ -492,8 +543,11 @@ def build_bench(root, seed: int) -> dict:
     real = []
     for name in ("tower", "radar"):
         path = root / "data" / "bench" / f"{name}.jsonl"
-        real += [Example.from_dict(json.loads(line))
-                 for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]  # fmt: skip
+        real += [
+            Example.from_dict(json.loads(line))
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
     clean = clearance_examples(real, designators, seed)
     out = root / "data" / "bench-r4"
     out.mkdir(parents=True, exist_ok=True)
@@ -506,8 +560,9 @@ def build_bench(root, seed: int) -> dict:
             "examples": len(rows),
             "mismatch": sum(e.label.verdict == "mismatch" for e in rows),
         }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8",
-                                       newline="\n")  # fmt: skip
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return manifest
 
 
@@ -520,7 +575,10 @@ if __name__ == "__main__":
 
 # ---------------------------------------------------------------- seed v4
 
-def invent_examples(rows: Iterable[tuple[str, str, str]], designators: set[str]) -> tuple[list[Example], dict]:
+
+def invent_examples(
+    rows: Iterable[tuple[str, str, str]], designators: set[str]
+) -> tuple[list[Example], dict]:
     """Invent rows (id, prompt "Controller: ...\\nPilot: ...", completion JSON) -> examples
     labelled by derive_label, keeping only rows where the generator's label agrees."""
     import re
@@ -550,14 +608,22 @@ def invent_examples(rows: Iterable[tuple[str, str, str]], designators: set[str])
         else:
             stats["kept_" + derived.verdict] += 1
             kind = derived.errors[0].kind if derived.errors else ""
-            out.append(Example(f"invent-{rid}", "train", ins, rb, derived,
-                               {"session": "invent", "source": "invent", "error_kind": kind}))  # fmt: skip
+            out.append(
+                Example(
+                    f"invent-{rid}",
+                    "train",
+                    ins,
+                    rb,
+                    derived,
+                    {"session": "invent", "source": "invent", "error_kind": kind},
+                )
+            )
     return out, dict(stats)
 
 
 def build_seed_v4(root, csv_paths: list, seed: int, base: str = "seed-v3") -> dict:
-    """Seed v4 = seed v3 (seed v2 through Adaptive Data, label-locked) + validated Invent clearance rows (clean, noisy and
-    numerals copies). Written to data/seed-v4/ with a manifest."""
+    """Seed v4 = seed v3 (seed v2 through Adaptive Data, label-locked) + validated Invent
+    clearance rows (clean, noisy and numerals copies). Written to data/seed-v4/ with a manifest."""
     import csv
     import hashlib
     import json
@@ -578,7 +644,9 @@ def build_seed_v4(root, csv_paths: list, seed: int, base: str = "seed-v3") -> di
     examples, stats = invent_examples(rows, designators)
     bench = set()
     for name in ("tower", "radar", "genuine"):
-        for line in (root / "data" / "bench" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines():
+        for line in (
+            (root / "data" / "bench" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        ):
             r = json.loads(line)
             bench.add((r["instruction"], r["readback"]))
     examples = [e for e in examples if (e.instruction, e.readback) not in bench]
@@ -591,7 +659,9 @@ def build_seed_v4(root, csv_paths: list, seed: int, base: str = "seed-v3") -> di
     (out / "adaption-seed.jsonl").write_text(text, encoding="utf-8", newline="\n")
     (out / "invent-clean.jsonl").write_text(
         "".join(json.dumps(e.to_dict(), ensure_ascii=False) + "\n" for e in examples),
-        encoding="utf-8", newline="\n")  # fmt: skip
+        encoding="utf-8",
+        newline="\n",
+    )
     kinds: dict = {}
     for e in examples:
         k = e.meta["error_kind"] or "match"
@@ -607,6 +677,7 @@ def build_seed_v4(root, csv_paths: list, seed: int, base: str = "seed-v3") -> di
         "kept_by_kind": dict(sorted(kinds.items())),
         "sha256": hashlib.sha256(text.encode()).hexdigest(),
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8",
-                                       newline="\n")  # fmt: skip
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return manifest
