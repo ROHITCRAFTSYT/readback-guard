@@ -1,0 +1,539 @@
+{
+  "system": "readback-guard r4 (qwen3.5-4b autoscientist lora, seed v4)",
+  "run_at": "2026-12-11T19:54:52Z",
+  "limit": 0,
+  "sets": {
+    "tower": {
+      "n": 762,
+      "n_mismatch": 337,
+      "n_match": 425,
+      "recall": 0.9851632047477745,
+      "false_alarm_rate": 0.05176470588235294,
+      "precision": 0.9378531073446328,
+      "f1": 0.9609261939218524,
+      "localization": 0.9759036144578314,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "callsign": [
+          120,
+          123
+        ],
+        "frequency": [
+          9,
+          10
+        ],
+        "hold_short": [
+          1,
+          1
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          189,
+          190
+        ],
+        "speed": [
+          11,
+          11
+        ],
+        "squawk": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          120,
+          123
+        ],
+        "transposition": [
+          49,
+          49
+        ],
+        "unanchored": [
+          40,
+          41
+        ],
+        "value": [
+          123,
+          124
+        ]
+      }
+    },
+    "radar": {
+      "n": 675,
+      "n_mismatch": 287,
+      "n_match": 388,
+      "recall": 0.975609756097561,
+      "false_alarm_rate": 0.05412371134020619,
+      "precision": 0.9302325581395349,
+      "f1": 0.9523809523809524,
+      "localization": 0.9571428571428572,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          7,
+          8
+        ],
+        "callsign": [
+          103,
+          103
+        ],
+        "flight_level": [
+          91,
+          91
+        ],
+        "frequency": [
+          20,
+          22
+        ],
+        "heading": [
+          24,
+          24
+        ],
+        "qnh": [
+          4,
+          4
+        ],
+        "runway": [
+          12,
+          15
+        ],
+        "speed": [
+          13,
+          14
+        ],
+        "squawk": [
+          6,
+          6
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          103,
+          103
+        ],
+        "transposition": [
+          41,
+          42
+        ],
+        "unanchored": [
+          37,
+          42
+        ],
+        "value": [
+          99,
+          100
+        ]
+      }
+    },
+    "tower-noisy": {
+      "n": 762,
+      "n_mismatch": 337,
+      "n_match": 425,
+      "recall": 0.9495548961424333,
+      "false_alarm_rate": 0.03529411764705882,
+      "precision": 0.9552238805970149,
+      "f1": 0.9523809523809523,
+      "localization": 0.9875,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "callsign": [
+          118,
+          123
+        ],
+        "frequency": [
+          6,
+          10
+        ],
+        "hold_short": [
+          1,
+          1
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          183,
+          190
+        ],
+        "speed": [
+          10,
+          11
+        ],
+        "squawk": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          118,
+          123
+        ],
+        "transposition": [
+          48,
+          49
+        ],
+        "unanchored": [
+          33,
+          41
+        ],
+        "value": [
+          121,
+          124
+        ]
+      }
+    },
+    "radar-noisy": {
+      "n": 675,
+      "n_mismatch": 287,
+      "n_match": 388,
+      "recall": 0.9094076655052264,
+      "false_alarm_rate": 0.06443298969072164,
+      "precision": 0.9125874125874126,
+      "f1": 0.9109947643979058,
+      "localization": 0.9425287356321839,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          6,
+          8
+        ],
+        "callsign": [
+          98,
+          103
+        ],
+        "flight_level": [
+          89,
+          91
+        ],
+        "frequency": [
+          13,
+          22
+        ],
+        "heading": [
+          23,
+          24
+        ],
+        "qnh": [
+          4,
+          4
+        ],
+        "runway": [
+          11,
+          15
+        ],
+        "speed": [
+          12,
+          14
+        ],
+        "squawk": [
+          5,
+          6
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          98,
+          103
+        ],
+        "transposition": [
+          36,
+          42
+        ],
+        "unanchored": [
+          32,
+          42
+        ],
+        "value": [
+          95,
+          100
+        ]
+      }
+    },
+    "genuine": {
+      "n": 19,
+      "n_mismatch": 19,
+      "n_match": 0,
+      "recall": 0.9473684210526315,
+      "false_alarm_rate": 0.0,
+      "precision": 1.0,
+      "f1": 0.972972972972973,
+      "localization": 0.8333333333333334,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "cleared_for_takeoff": [
+          1,
+          1
+        ],
+        "cleared_to_land": [
+          3,
+          3
+        ],
+        "direct_to": [
+          1,
+          1
+        ],
+        "flight_level": [
+          5,
+          5
+        ],
+        "frequency": [
+          2,
+          2
+        ],
+        "heading": [
+          1,
+          1
+        ],
+        "hold_short": [
+          1,
+          1
+        ],
+        "qnh": [
+          1,
+          2
+        ],
+        "speed": [
+          2,
+          2
+        ],
+        "squawk": [
+          1,
+          1
+        ]
+      },
+      "recall_by_error_type": {
+        "genuine": [
+          18,
+          19
+        ]
+      }
+    },
+    "dev": {
+      "n": 530,
+      "n_mismatch": 267,
+      "n_match": 263,
+      "recall": 0.9700374531835206,
+      "false_alarm_rate": 0.04182509505703422,
+      "precision": 0.9592592592592593,
+      "f1": 0.9646182495344506,
+      "localization": 0.9343629343629344,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          11,
+          11
+        ],
+        "callsign": [
+          75,
+          77
+        ],
+        "flight_level": [
+          95,
+          95
+        ],
+        "frequency": [
+          26,
+          32
+        ],
+        "heading": [
+          30,
+          30
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          15,
+          15
+        ],
+        "speed": [
+          3,
+          3
+        ],
+        "squawk": [
+          3,
+          3
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          75,
+          77
+        ],
+        "transposition": [
+          73,
+          74
+        ],
+        "unanchored": [
+          10,
+          12
+        ],
+        "value": [
+          101,
+          104
+        ]
+      }
+    },
+    "dev-noisy": {
+      "n": 530,
+      "n_mismatch": 267,
+      "n_match": 263,
+      "recall": 0.9026217228464419,
+      "false_alarm_rate": 0.026615969581749048,
+      "precision": 0.9717741935483871,
+      "f1": 0.9359223300970874,
+      "localization": 0.9128630705394191,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "altitude": [
+          10,
+          11
+        ],
+        "callsign": [
+          72,
+          77
+        ],
+        "flight_level": [
+          92,
+          95
+        ],
+        "frequency": [
+          16,
+          32
+        ],
+        "heading": [
+          30,
+          30
+        ],
+        "qnh": [
+          1,
+          1
+        ],
+        "runway": [
+          15,
+          15
+        ],
+        "speed": [
+          2,
+          3
+        ],
+        "squawk": [
+          3,
+          3
+        ]
+      },
+      "recall_by_error_type": {
+        "callsign": [
+          72,
+          77
+        ],
+        "transposition": [
+          67,
+          74
+        ],
+        "unanchored": [
+          10,
+          12
+        ],
+        "value": [
+          92,
+          104
+        ]
+      }
+    },
+    "clearance": {
+      "n": 471,
+      "n_mismatch": 260,
+      "n_match": 211,
+      "recall": 0.9923076923076923,
+      "false_alarm_rate": 0.018957345971563982,
+      "precision": 0.9847328244274809,
+      "f1": 0.9885057471264368,
+      "localization": 0.5310077519379846,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "cleared_for_takeoff": [
+          106,
+          106
+        ],
+        "cleared_to_land": [
+          46,
+          46
+        ],
+        "hold_short": [
+          9,
+          9
+        ],
+        "line_up": [
+          97,
+          99
+        ]
+      },
+      "recall_by_error_type": {
+        "clearance_runway": [
+          137,
+          137
+        ],
+        "clearance_swap": [
+          121,
+          123
+        ]
+      }
+    },
+    "clearance-noisy": {
+      "n": 471,
+      "n_mismatch": 260,
+      "n_match": 211,
+      "recall": 0.9769230769230769,
+      "false_alarm_rate": 0.018957345971563982,
+      "precision": 0.9844961240310077,
+      "f1": 0.9806949806949806,
+      "localization": 0.5393700787401575,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "cleared_for_takeoff": [
+          104,
+          106
+        ],
+        "cleared_to_land": [
+          46,
+          46
+        ],
+        "hold_short": [
+          7,
+          9
+        ],
+        "line_up": [
+          97,
+          99
+        ]
+      },
+      "recall_by_error_type": {
+        "clearance_runway": [
+          137,
+          137
+        ],
+        "clearance_swap": [
+          117,
+          123
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "system": "readback-guard r2 clearance",
+  "run_at": "2026-12-11T14:10:36Z",
+  "limit": 0,
+  "sets": {
+    "clearance": {
+      "n": 471,
+      "n_mismatch": 260,
+      "n_match": 211,
+      "recall": 0.5346153846153846,
+      "false_alarm_rate": 0.014218009478672985,
+      "precision": 0.9788732394366197,
+      "f1": 0.6915422885572139,
+      "localization": 0.9856115107913669,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "cleared_for_takeoff": [
+          48,
+          106
+        ],
+        "cleared_to_land": [
+          46,
+          46
+        ],
+        "hold_short": [
+          4,
+          9
+        ],
+        "line_up": [
+          41,
+          99
+        ]
+      },
+      "recall_by_error_type": {
+        "clearance_runway": [
+          137,
+          137
+        ],
+        "clearance_swap": [
+          2,
+          123
+        ]
+      }
+    },
+    "clearance-noisy": {
+      "n": 471,
+      "n_mismatch": 260,
+      "n_match": 211,
+      "recall": 0.5307692307692308,
+      "false_alarm_rate": 0.014218009478672985,
+      "precision": 0.9787234042553191,
+      "f1": 0.688279301745636,
+      "localization": 0.9782608695652174,
+      "invalid_rate": 0.0,
+      "unclear_rate": 0.0,
+      "recall_by_kind": {
+        "cleared_for_takeoff": [
+          48,
+          106
+        ],
+        "cleared_to_land": [
+          44,
+          46
+        ],
+        "hold_short": [
+          4,
+          9
+        ],
+        "line_up": [
+          42,
+          99
+        ]
+      },
+      "recall_by_error_type": {
+        "clearance_runway": [
+          135,
+          137
+        ],
+        "clearance_swap": [
+          3,
+          123
+        ]
+      }
+    }
+  }
+}

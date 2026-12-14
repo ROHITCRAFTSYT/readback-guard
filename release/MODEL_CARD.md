@@ -271,6 +271,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
     but only with false alarms no worse than r2 on all four UWB sets. Every run with a higher win rate
     failed the false-alarm half. Each win rate comes from that run's own held-out split, so runs trained
     on different data aren't compared on the same examples.
+  - **Details:** `clearance*.jsonl`, `results-r4*.json`, `results-r5.json`, `results-*-clearance.json` and
+    `pred-r4-*`, `pred-r5-*` in the [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
 - **Checked with Visualize** (after training, on the seed and on a per-example error table; no ATCO2):
   - **False alarms:** r2 removes 610 of the base model's 639. The 29 left are mostly clipped or
     partial transcripts.
