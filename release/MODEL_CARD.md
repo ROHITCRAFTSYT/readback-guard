@@ -18,13 +18,35 @@ datasets:
 
 # Readback-Guard r2
 
-A LoRA adapter for [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B). It checks a pilot's readback against
-the controller's instruction. It takes the two transcripts, which can include speech-recognition noise.
-It returns strict JSON: `match`, `mismatch` or `unclear`, each wrong element with the expected and
-heard values, and what the controller should say.
+**The controller says "descend flight level one two zero". The pilot reads back "one four zero".** If no one
+catches it, the aircraft levels off 2,000 ft from where the controller expects it. Readback-Guard reads the two
+transcripts and answers `mismatch: flight_level, expected 120, heard 140`, with "Negative, flight level 120." as the reply.
 
-Trained end to end on [Adaption](https://adaptionlabs.ai): a raw seed dataset uploaded to Adaption, then three AutoScientist
-iterations, for the Adaptive Intelligence Challenge (Adaption × HackCulture, 2026).
+The hard part is not catching errors but staying quiet when the readback is fine. Pilots shorten readbacks
+all the time, and speech recognisers mangle them. A checker that cries wolf gets switched off.
+
+| 2,874 test pairs built from real ATC radio, errors planted with exact labels (pooled UWB sets) | false alarms on correct readbacks | errors caught |
+|---|---:|---:|
+| Qwen3.5-4B, zero-shot | 39.3% | 90.6% |
+| Qwen3.5-4B, 4 examples in the prompt | 56.9% | 97.6% |
+| **Readback-Guard r2 (this model)** | **1.8%** | **98.6%** |
+
+On the same 100-example samples of the four UWB sets, gpt-oss-20b and Qwen3.8-27B (4-shot) raise false alarms on 28–57% of
+correct readbacks; r2 raises them on 0–3.2%. On a blind corpus from 6 airports it never saw, it catches 46 of 48 errors.
+
+A LoRA adapter for [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B). It takes the controller's
+instruction and the pilot's readback as text, which can include speech-recognition noise. It returns strict JSON:
+`match`, `mismatch` or `unclear`, each wrong element with the expected and heard values, and what the controller should say.
+
+Built on [Adaption](https://adaptionlabs.ai) for the Adaptive Intelligence Challenge (Adaption × HackCulture, 2026):
+- **AutoScientist** trained it.
+- **Adaptive Data** was run on the full training set and tested as a separate model (r3, see Training).
+- **Visualize** located the errors that remain.
+
+**Where it would sit:**
+- **ATC training simulators:** score trainee readbacks automatically.
+- **Audits of recorded radio:** flag exchanges for a human to review.
+- **Later, a second check behind the controller.** It's text in, text out, so it needs a speech recogniser upstream.
 
 > **Not for operational use.** This is a research model. It has not been certified or validated
 > for live air traffic control, and it must not be the only check on a real readback.
@@ -49,6 +71,7 @@ fp16 on a Kaggle T4. The ATCO2 columns ran locally on CPU at Q8_0 (see below).
 |---|---|---|---|---|---|---|---|
 | Rules engine (Readback, Oct 2026) | 85.8 / 0.2 | 74.9 / 0.5 | 85.8 / 0.2 | 70.7 / 0.3 | 68.4 / 0 | 78.6 / 3.8 | 77.1 / 3.8 |
 | Qwen3.5-4B base | 95.3 / 26.8 | 92.7 / 27.8 | 86.9 / 52.2 | 87.5 / 50.3 | 94.7 / 0 | 92.9 / 19.0 | 87.1 / 43.0 |
+| Qwen3.5-4B base, 4-shot | 97.9 / 48.7 | 98.3 / 42.3 | 97.0 / 69.6 | 97.2 / 66.5 | 100 / 0 | – | – |
 | Readback-Guard r1 | 99.4 / 5.2 | 95.8 / 6.4 | 94.7 / 4.9 | 86.1 / 6.7 | 100 / 0 | 97.1 / 7.6 | 94.3 / 6.3 |
 | **Readback-Guard r2 (this model)** | **99.7 / 1.4** | **99.0 / 1.8** | **98.2 / 1.6** | **97.2 / 2.3** | **100 / 0** | **95.7 / 1.3** | **94.3 / 1.3** |
 
@@ -67,6 +90,50 @@ is 97–98.5% on all but `genuine` (84%). It returned invalid JSON on 0% of requ
   catches 34 of 48.
 - r3, trained on an Adaptive Data version of the same seed, scored worse than r2 on every set; see
   Training.
+- R4 and R5 add clearance rows from Adaptive Data's Invent a Dataset. They catch 99% of clearance
+  errors (r2: 53.5%) but raise 1.3–3.7× r2's false alarms on the UWB sets, so r2 stays; see Training.
+
+### Against bigger models (same examples)
+
+The two larger models were run through Groq's free tier, which caps tokens per day, so they answered a
+seeded sample of up to 100 examples per set. Every row below is scored on exactly those examples.
+The base 4-shot prompt uses the same 4 examples as the large models.
+
+| recall / false alarms (%) | tower | radar | tower-noisy | radar-noisy | ATCO2 |
+|---|---|---|---|---|---|
+| gpt-oss-20b, 4-shot | 90.7 / 28.1 | 97.3 / 47.6 | 83.7 / 42.1 | 94.6 / 57.1 | 84.0 / 18.0 |
+| Qwen3.8-27B, 4-shot | 100 / 29.8 | 100 / 42.9 | – | – | – |
+| Qwen3.5-4B base, zero-shot | 90.7 / 28.1 | 100 / 30.2 | 81.4 / 45.6 | 89.2 / 54.0 | 92.0 / 22.0 |
+| Qwen3.5-4B base, 4-shot | 97.7 / 49.1 | 100 / 42.9 | 97.7 / 70.2 | 97.3 / 69.8 | – |
+| **Readback-Guard r2** | **100 / 1.8** | **100 / 1.6** | **97.7 / 0.0** | **100 / 3.2** | **98.0 / 2.0** |
+
+The bigger models catch errors about as well as the 4B base, and they raise about as many false alarms
+(more on `radar`).
+Examples in the prompt make it worse: the base model's false alarms rise from 39% to 57% with 4 examples.
+Fine-tuning fixed the false alarms without losing recall.
+
+### How sure are these numbers
+
+Pooled over the four UWB sets (1,248 errors, 1,626 correct readbacks), with Wilson 95% intervals:
+
+| | errors caught | false alarms |
+|---|---|---|
+| Qwen3.5-4B base, zero-shot | 90.6% [88.9–92.1] | 39.3% [37.0–41.7] |
+| Readback-Guard r1 | 94.2% [92.8–95.4] | 5.8% [4.7–7.0] |
+| **Readback-Guard r2** | **98.6% [97.7–99.1]** | **1.8% [1.2–2.5]** |
+
+The table below covers only the examples where the two models disagree, pooled over the same four sets.
+"r2 right" counts examples where r2 is right and the other model is wrong; "other right" counts the reverse.
+
+| r2 against | r2 right | other right | McNemar exact p, every set |
+|---|---:|---:|---|
+| base, zero-shot | 728 | 19 | < 1e-33 |
+| base, 4-shot | 927 | 19 | < 1e-43 |
+| r1 | 128 | 9 | < 0.001 |
+| r3 (Adaptive Data) | 129 | 11 | < 0.001 |
+
+On ATCO2 the same comparison with the base model is 17 against 1 (clean) and 42 against 4 (noisy).
+The `genuine` set is too small to separate the models: 19/19 has a 95% interval of 83–100%.
 
 ### The benchmark
 
@@ -145,7 +212,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   pairs with planted errors of every type, correct readbacks that leave something out (callsign or
   airline name dropped, one element dropped, a frequency read back in part), labelled `match`,
   and a noisy copy and a numeral copy of each. The labels are exact, so the seed was uploaded in raw mode.
-- **Why not Adaptive Data's rewrite:** we measured it.
+- **Adaptive Data, step 1: an audit on a sample.** The labels here are exact, so any rewrite has to keep
+  them. Before trusting Adaptive Data with the whole seed, we measured what it does to them.
   - **Setup:** a 1,095-row stratified sample of the seed, with prompt rephrasing off and a blueprint
     asking for the labels to be copied.
   - **Adaption's grade:** completion quality up 16%.
@@ -157,9 +225,12 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
     [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
 - **AutoScientist:** 3 iterations, target win rate 0.7; best 0.671. The best iteration used LoRA r64, α128,
   dropout 0.1, on q/k/v/o and gate/up/down projections; 2 epochs, lr 1e-4.
+  - **About the win rate:** it is a pairwise judgement on prompts drawn from the training data, not an
+    accuracy, so it can't tell whether a verdict is exactly right. We picked the model on the exact
+    benchmark, not on the win rate. r3 below shows why: its win rate was slightly higher (0.673), but it was worse on every set.
 - **r1 → r2:** r1 was trained on seed v1 (5,198 rows), which had no partial-readback matches and no
   numeral copies. Its false alarms on the UWB sets were 5–7%, and radar-noisy recall was 86%. Seed v2 targets both gaps.
-- **r3: Adaptive Data on the full seed, with a label lock. It lost to r2.**
+- **Adaptive Data, step 2 (r3): the full seed, with a label lock. It lost to r2.**
   - **Data:** all 15,855 rows of seed v2 went through Adaptive Data (Adaption's score 8.0 → 8.6).
     It changed 35.2% of the labels, about the same as on the sample. A rewritten reply was kept only if its verdict
     and errors matched the gold label exactly (10,132 of the 15,665 rows returned); every other row
@@ -175,6 +246,31 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
     and AutoScientist's different configuration both changed, and one run can't separate the two.
   - **Details:** `seed-v3-*.json`, `results-r3*.json` and `pred-r3-*` in the
     [benchmark](https://www.kaggle.com/datasets/rohitcraftsyt/readback-guard-benchmark).
+- **Adaptive Data, step 3 (R4 and R5): clearance errors from Invent a Dataset. They fixed clearances but lost to r2 on false alarms.**
+  - **Why:** Visualize found no clearance errors in the seed (below). We built a `clearance` test set
+    from real UWB test pairs where the pilot reads back a clearance: 471 examples, 260 with a planted
+    wrong clearance, runway or holding point, plus a noisy copy. r2 catches 53.5% of them.
+  - **Data (seed v4):** seed v3 plus 1,129 clearance exchanges from Adaptive Data's Invent a Dataset.
+    A deterministic check re-derived each label from the text. A row was kept only if that label agreed with
+    Invent's: 1,050 of 1,500 in the main run. Most of the rejects were Invent marking correctly shortened
+    callsigns or "lining up" as errors. Each kept row got a noisy and a numeral copy, 19,242 rows in all.
+  - **Training:** AutoScientist, Tiny defaults, up to 5 iterations. R4's best win rate was 0.721
+    (LoRA r32, lr 3e-5). R4-div, the same plus 2,000 general diversity rows, reached 0.704.
+    r2's recipe pinned on seed v4 reached 0.656.
+  - **Result (r2 → R4):** clearance recall 53.5% → 98.8–99.2%, but UWB false alarms 1.4–2.3% → 3.5–6.7%.
+    The new false alarms are real shortcut readbacks: short frequencies ("one nine" for 121.9) and
+    shortened callsigns. Invent's rows are word-perfect, so the model learned a stricter standard than
+    real pilots use.
+  - **R5 (seed v5):** seed v4 plus 590 examples built locally from seed v2 training pairs. 327 are correct
+    shortened-frequency readbacks, and 263 have an error planted inside the shortened form. Each one also
+    got a noisy and a numeral copy, 21,012 rows in all. The best win rate was 0.680 (LoRA r64, lr 1e-4,
+    5 epochs). False alarms on our validation set fell from R4's 4.2% to 0.4%, clearance recall stayed at
+    98.8%, and no set lost more than 2 points of recall. UWB false alarms were still 3.1–3.4%. Two other
+    R5 runs stayed below r2's win rate.
+  - **Why r2 stays:** we fixed the gate before scoring the runs: ship the highest win rate above r2's 0.671,
+    but only with false alarms no worse than r2 on all four UWB sets. Every run with a higher win rate
+    failed the false-alarm half. Each win rate comes from that run's own held-out split, so runs trained
+    on different data aren't compared on the same examples.
 - **Checked with Visualize** (after training, on the seed and on a per-example error table; no ATCO2):
   - **False alarms:** r2 removes 610 of the base model's 639. The 29 left are mostly clipped or
     partial transcripts.
@@ -193,8 +289,8 @@ cleared_to_land, cleared_for_takeoff, line_up, hold_short, direct_to, callsign.
   checking that needs a phraseology decision first.
 - Some remaining false alarms come from clipped reference transcripts, not the model.
 - No clearance errors (landing, take-off, line-up, hold-short, direct-to) were in training. r2
-  caught all 7 in the benchmark (6 in `genuine`, 1 in `tower` and its noisy copy), but that's too
-  few to rely on.
+  caught all 7 in the benchmark (6 in `genuine`, 1 in `tower` and its noisy copy), but on the larger
+  `clearance` test set built later it catches only 53.5% (see R4 and R5 under Training).
 - An audit after release found 5 of the 643 benchmark error labels with the wrong element: 3 name
   the wrong kind (a ground frequency as `hold_short`, a runway as `frequency`, a callsign as
   `frequency`), and 2 merge a flight level with the climb rate after it into one value (24 rows in
